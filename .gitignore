@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Coverage
+coverage/
+
+# Logs
+logs/
+*.log
+
+# Test results
+test-results/
+playwright-report/
+reports/
+
+# Allure
+allure-report/
+allure-results/
+
+# Environment files
+.env

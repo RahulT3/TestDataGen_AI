@@ -1,0 +1,51 @@
+{
+  "name": "healthcare_sample",
+  "type": "json",
+  "content": {
+    "schemaName": "HealthcareManagement",
+    "tables": [
+      {
+        "name": "patients",
+        "columns": [
+          { "name": "patient_id", "type": "varchar(20)", "nullable": false, "unique": true, "primaryKey": true },
+          { "name": "first_name", "type": "varchar(50)", "nullable": false, "unique": false },
+          { "name": "last_name", "type": "varchar(50)", "nullable": false, "unique": false },
+          { "name": "date_of_birth", "type": "date", "nullable": false, "unique": false },
+          { "name": "gender", "type": "varchar(10)", "nullable": false, "unique": false },
+          { "name": "blood_type", "type": "varchar(5)", "nullable": true, "unique": false },
+          { "name": "ssn_encrypted", "type": "varchar(256)", "nullable": true, "unique": true },
+          { "name": "insurance_id", "type": "varchar(30)", "nullable": true, "unique": false },
+          { "name": "emergency_contact", "type": "varchar(100)", "nullable": true, "unique": false }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "name": "doctors",
+        "columns": [
+          { "name": "doctor_id", "type": "integer", "nullable": false, "unique": true, "primaryKey": true },
+          { "name": "full_name", "type": "varchar(100)", "nullable": false, "unique": false },
+          { "name": "specialization", "type": "varchar(80)", "nullable": false, "unique": false },
+          { "name": "license_number", "type": "varchar(30)", "nullable": false, "unique": true }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "name": "appointments",
+        "columns": [
+          { "name": "id", "type": "integer", "nullable": false, "unique": true, "primaryKey": true },
+          { "name": "patient_id", "type": "varchar(20)", "nullable": false, "unique": false },
+          { "name": "doctor_id", "type": "integer", "nullable": false, "unique": false },
+          { "name": "appointment_date", "type": "datetime", "nullable": false, "unique": false },
+          { "name": "reason", "type": "text", "nullable": true, "unique": false },
+          { "name": "diagnosis", "type": "text", "nullable": true, "unique": false },
+          { "name": "status", "type": "varchar(20)", "nullable": false, "unique": false }
+        ],
+        "foreignKeys": [
+          { "column": "patient_id", "referencedTable": "patients", "referencedColumn": "patient_id" },
+          { "column": "doctor_id", "referencedTable": "doctors", "referencedColumn": "doctor_id" }
+        ]
+      }
+    ],
+    "generationOrder": ["patients", "doctors", "appointments"]
+  }
+}

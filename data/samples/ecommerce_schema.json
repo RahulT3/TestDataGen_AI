@@ -1,0 +1,65 @@
+{
+  "name": "ecommerce_sample",
+  "type": "json",
+  "content": {
+    "schemaName": "EcommercePlatform",
+    "tables": [
+      {
+        "name": "customers",
+        "columns": [
+          { "name": "customer_id", "type": "integer", "nullable": false, "unique": true, "primaryKey": true },
+          { "name": "email", "type": "varchar(120)", "nullable": false, "unique": true },
+          { "name": "first_name", "type": "varchar(50)", "nullable": false, "unique": false },
+          { "name": "last_name", "type": "varchar(50)", "nullable": false, "unique": false },
+          { "name": "phone", "type": "varchar(20)", "nullable": true, "unique": false },
+          { "name": "billing_address", "type": "text", "nullable": true, "unique": false },
+          { "name": "created_at", "type": "timestamp", "nullable": false, "unique": false },
+          { "name": "is_active", "type": "boolean", "nullable": false, "unique": false }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "name": "products",
+        "columns": [
+          { "name": "product_id", "type": "integer", "nullable": false, "unique": true, "primaryKey": true },
+          { "name": "sku", "type": "varchar(50)", "nullable": false, "unique": true },
+          { "name": "name", "type": "varchar(200)", "nullable": false, "unique": false },
+          { "name": "description", "type": "text", "nullable": true, "unique": false },
+          { "name": "price", "type": "decimal(10,2)", "nullable": false, "unique": false },
+          { "name": "stock_quantity", "type": "integer", "nullable": false, "unique": false },
+          { "name": "category", "type": "varchar(50)", "nullable": false, "unique": false }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "name": "orders",
+        "columns": [
+          { "name": "order_id", "type": "integer", "nullable": false, "unique": true, "primaryKey": true },
+          { "name": "customer_id", "type": "integer", "nullable": false, "unique": false },
+          { "name": "order_date", "type": "timestamp", "nullable": false, "unique": false },
+          { "name": "total_amount", "type": "decimal(10,2)", "nullable": false, "unique": false },
+          { "name": "status", "type": "varchar(20)", "nullable": false, "unique": false },
+          { "name": "shipping_address", "type": "text", "nullable": false, "unique": false }
+        ],
+        "foreignKeys": [
+          { "column": "customer_id", "referencedTable": "customers", "referencedColumn": "customer_id" }
+        ]
+      },
+      {
+        "name": "order_items",
+        "columns": [
+          { "name": "item_id", "type": "integer", "nullable": false, "unique": true, "primaryKey": true },
+          { "name": "order_id", "type": "integer", "nullable": false, "unique": false },
+          { "name": "product_id", "type": "integer", "nullable": false, "unique": false },
+          { "name": "quantity", "type": "integer", "nullable": false, "unique": false },
+          { "name": "unit_price", "type": "decimal(10,2)", "nullable": false, "unique": false }
+        ],
+        "foreignKeys": [
+          { "column": "order_id", "referencedTable": "orders", "referencedColumn": "order_id" },
+          { "column": "product_id", "referencedTable": "products", "referencedColumn": "product_id" }
+        ]
+      }
+    ],
+    "generationOrder": ["customers", "products", "orders", "order_items"]
+  }
+}
