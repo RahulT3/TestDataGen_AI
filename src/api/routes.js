@@ -244,7 +244,12 @@ router.post('/convert', async (req, res) => {
       ? `inline; filename="testdata${ext}"`
       : `attachment; filename="testdata${ext}"`;
 
-    res.setHeader('Content-Type', mimeType);
+    // Append charset for text formats so browsers/Excel honour UTF-8 BOM
+    const contentType = !binary && ['csv', 'tsv'].includes(format)
+      ? `${mimeType}; charset=utf-8`
+      : mimeType;
+
+    res.setHeader('Content-Type', contentType);
     res.setHeader('Content-Disposition', disposition);
     res.setHeader('X-Request-Id', requestId);
 

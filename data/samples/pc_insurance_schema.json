@@ -1,0 +1,495 @@
+{
+  "name": "pc_insurance_sample",
+  "type": "json",
+  "content": {
+    "schemaName": "PropertyAndCasualtyInsurance",
+    "description": "Full P&C Insurance domain schema covering policyholders, agents, policies, coverages, insured properties, vehicles, drivers, claims, claim payments, and endorsements.",
+    "domain": "insurance",
+    "regulations": ["GDPR", "CCPA", "SOX"],
+    "tables": [
+
+      {
+        "name": "agents",
+        "description": "Licensed insurance agents / producers who sell and service policies",
+        "columns": [
+          { "name": "agent_id",        "type": "varchar(20)",    "nullable": false, "unique": true,  "primaryKey": true,
+            "description": "Unique agent identifier. Format: AGT-XXXXXXXX" },
+          { "name": "first_name",      "type": "varchar(50)",    "nullable": false, "unique": false },
+          { "name": "last_name",       "type": "varchar(50)",    "nullable": false, "unique": false },
+          { "name": "email",           "type": "varchar(120)",   "nullable": false, "unique": true,
+            "pii": true, "piiCategory": "EMAIL" },
+          { "name": "phone",           "type": "varchar(20)",    "nullable": true,  "unique": false,
+            "pii": true, "piiCategory": "PHONE" },
+          { "name": "license_number",  "type": "varchar(30)",    "nullable": false, "unique": true,
+            "description": "State-issued producer license number" },
+          { "name": "license_state",   "type": "char(2)",        "nullable": false, "unique": false,
+            "description": "Two-letter US state code, e.g. CA, TX, NY" },
+          { "name": "agency_name",     "type": "varchar(100)",   "nullable": true,  "unique": false },
+          { "name": "appointment_date","type": "date",           "nullable": false, "unique": false,
+            "description": "Date agent was appointed by the carrier" },
+          { "name": "is_active",       "type": "boolean",        "nullable": false, "unique": false,
+            "default": true }
+        ],
+        "foreignKeys": [],
+        "businessRules": [
+          "license_number must be unique per license_state",
+          "appointment_date must be on or before today",
+          "is_active must be false if license expired"
+        ]
+      },
+
+      {
+        "name": "policyholders",
+        "description": "Individuals or organizations that own an insurance policy",
+        "columns": [
+          { "name": "policyholder_id", "type": "varchar(20)",    "nullable": false, "unique": true,  "primaryKey": true,
+            "description": "Unique customer identifier. Format: PH-XXXXXXXXXX" },
+          { "name": "first_name",      "type": "varchar(50)",    "nullable": false, "unique": false },
+          { "name": "last_name",       "type": "varchar(50)",    "nullable": false, "unique": false },
+          { "name": "date_of_birth",   "type": "date",           "nullable": false, "unique": false,
+            "pii": true, "piiCategory": "DATE_OF_BIRTH",
+            "businessRule": "Must be >= 16 years old (minimum driving age)" },
+          { "name": "gender",          "type": "varchar(10)",    "nullable": true,  "unique": false,
+            "allowedValues": ["Male", "Female", "Non-Binary", "Prefer not to say"] },
+          { "name": "marital_status",  "type": "varchar(15)",    "nullable": true,  "unique": false,
+            "allowedValues": ["Single", "Married", "Divorced", "Widowed"] },
+          { "name": "ssn_encrypted",   "type": "varchar(256)",   "nullable": true,  "unique": true,
+            "pii": true, "piiCategory": "SSN",
+            "description": "AES-256 encrypted. Never store plain-text SSN." },
+          { "name": "email",           "type": "varchar(120)",   "nullable": false, "unique": true,
+            "pii": true, "piiCategory": "EMAIL" },
+          { "name": "phone",           "type": "varchar(20)",    "nullable": true,  "unique": false,
+            "pii": true, "piiCategory": "PHONE" },
+          { "name": "address_line1",   "type": "varchar(100)",   "nullable": false, "unique": false,
+            "pii": true, "piiCategory": "ADDRESS" },
+          { "name": "address_line2",   "type": "varchar(100)",   "nullable": true,  "unique": false },
+          { "name": "city",            "type": "varchar(60)",    "nullable": false, "unique": false },
+          { "name": "state",           "type": "char(2)",        "nullable": false, "unique": false },
+          { "name": "zip_code",        "type": "varchar(10)",    "nullable": false, "unique": false,
+            "pattern": "^[0-9]{5}(-[0-9]{4})?$" },
+          { "name": "country",         "type": "char(2)",        "nullable": false, "unique": false,
+            "default": "US" },
+          { "name": "credit_score",    "type": "integer",        "nullable": true,  "unique": false,
+            "range": { "min": 300, "max": 850 },
+            "description": "FICO score used for insurance scoring. PII – restricted access." },
+          { "name": "created_at",      "type": "timestamp",      "nullable": false, "unique": false }
+        ],
+        "foreignKeys": [],
+        "businessRules": [
+          "date_of_birth: policyholder must be at least 16 years old",
+          "email must pass RFC 5321 format validation",
+          "zip_code must match pattern ^[0-9]{5}(-[0-9]{4})?$",
+          "credit_score range 300–850 or NULL"
+        ]
+      },
+
+      {
+        "name": "policies",
+        "description": "Master insurance policy record. One policyholder may have multiple policies.",
+        "columns": [
+          { "name": "policy_id",          "type": "varchar(25)",    "nullable": false, "unique": true,  "primaryKey": true,
+            "description": "Unique policy number. Format: POL-YYYY-XXXXXXXXXX" },
+          { "name": "policyholder_id",    "type": "varchar(20)",    "nullable": false, "unique": false },
+          { "name": "agent_id",           "type": "varchar(20)",    "nullable": true,  "unique": false,
+            "description": "Selling / servicing agent. NULL for direct-write policies." },
+          { "name": "policy_type",        "type": "varchar(30)",    "nullable": false, "unique": false,
+            "allowedValues": ["Auto", "Homeowners", "Renters", "Commercial Auto",
+                              "Commercial Property", "General Liability",
+                              "Umbrella", "Flood", "Earthquake", "Inland Marine"],
+            "description": "Line of business (LOB)" },
+          { "name": "effective_date",     "type": "date",           "nullable": false, "unique": false,
+            "description": "Policy start date" },
+          { "name": "expiration_date",    "type": "date",           "nullable": false, "unique": false,
+            "description": "Policy end date. Must be > effective_date." },
+          { "name": "status",             "type": "varchar(20)",    "nullable": false, "unique": false,
+            "allowedValues": ["Quote", "Bound", "Active", "Cancelled", "Expired", "Renewed", "Lapsed"],
+            "default": "Quote" },
+          { "name": "annual_premium",     "type": "decimal(12,2)",  "nullable": false, "unique": false,
+            "range": { "min": 0.01 },
+            "description": "Total annual premium in USD" },
+          { "name": "payment_frequency",  "type": "varchar(15)",    "nullable": false, "unique": false,
+            "allowedValues": ["Annual", "Semi-Annual", "Quarterly", "Monthly"],
+            "default": "Annual" },
+          { "name": "deductible_amount",  "type": "decimal(10,2)",  "nullable": false, "unique": false,
+            "allowedValues_hint": "Common values: 250, 500, 1000, 2500, 5000" },
+          { "name": "total_insured_value","type": "decimal(14,2)",  "nullable": true,  "unique": false,
+            "description": "Total value of all insured items on this policy" },
+          { "name": "underwriting_score", "type": "decimal(5,2)",   "nullable": true,  "unique": false,
+            "range": { "min": 0, "max": 100 } },
+          { "name": "cancellation_date",  "type": "date",           "nullable": true,  "unique": false,
+            "description": "Populated only when status = Cancelled" },
+          { "name": "cancellation_reason","type": "varchar(50)",    "nullable": true,  "unique": false,
+            "allowedValues": ["Non-Payment", "Insured Request", "Underwriting", "Fraud", "Other"] },
+          { "name": "renewal_policy_id",  "type": "varchar(25)",    "nullable": true,  "unique": false,
+            "description": "Points to the new policy created on renewal" },
+          { "name": "created_at",         "type": "timestamp",      "nullable": false, "unique": false }
+        ],
+        "foreignKeys": [
+          { "column": "policyholder_id", "referencedTable": "policyholders", "referencedColumn": "policyholder_id" },
+          { "column": "agent_id",        "referencedTable": "agents",        "referencedColumn": "agent_id" }
+        ],
+        "businessRules": [
+          "expiration_date must be strictly greater than effective_date",
+          "cancellation_date must be between effective_date and expiration_date",
+          "cancellation_reason is mandatory when cancellation_date is set",
+          "annual_premium must be > 0",
+          "status = Cancelled requires cancellation_date and cancellation_reason"
+        ]
+      },
+
+      {
+        "name": "coverages",
+        "description": "Individual coverage parts attached to a policy (e.g., Bodily Injury, Collision, Dwelling)",
+        "columns": [
+          { "name": "coverage_id",        "type": "varchar(30)",    "nullable": false, "unique": true,  "primaryKey": true },
+          { "name": "policy_id",          "type": "varchar(25)",    "nullable": false, "unique": false },
+          { "name": "coverage_type",      "type": "varchar(50)",    "nullable": false, "unique": false,
+            "allowedValues": [
+              "Bodily Injury Liability", "Property Damage Liability",
+              "Uninsured Motorist Bodily Injury", "Uninsured Motorist Property Damage",
+              "Medical Payments", "Personal Injury Protection",
+              "Collision", "Comprehensive", "Rental Reimbursement", "Roadside Assistance",
+              "Dwelling", "Other Structures", "Personal Property", "Loss of Use",
+              "Personal Liability", "Medical Payments to Others",
+              "General Liability", "Products-Completed Operations",
+              "Building", "Business Personal Property", "Business Income"
+            ] },
+          { "name": "limit_per_occurrence","type": "decimal(14,2)", "nullable": false, "unique": false,
+            "description": "Maximum payout per single incident/occurrence" },
+          { "name": "limit_aggregate",    "type": "decimal(14,2)",  "nullable": true,  "unique": false,
+            "description": "Annual aggregate limit. NULL for coverages with no aggregate cap." },
+          { "name": "deductible",         "type": "decimal(10,2)",  "nullable": false, "unique": false,
+            "range": { "min": 0 } },
+          { "name": "coverage_premium",   "type": "decimal(10,2)",  "nullable": false, "unique": false,
+            "range": { "min": 0 } },
+          { "name": "is_active",          "type": "boolean",        "nullable": false, "unique": false,
+            "default": true }
+        ],
+        "foreignKeys": [
+          { "column": "policy_id", "referencedTable": "policies", "referencedColumn": "policy_id" }
+        ],
+        "businessRules": [
+          "limit_per_occurrence must be > 0",
+          "deductible must be >= 0",
+          "limit_aggregate must be >= limit_per_occurrence when not NULL",
+          "sum of coverage_premium values must not exceed policy.annual_premium by more than 5%"
+        ]
+      },
+
+      {
+        "name": "insured_properties",
+        "description": "Real-estate or physical property assets covered under Homeowners, Commercial Property, Flood, or Earthquake policies",
+        "columns": [
+          { "name": "property_id",        "type": "varchar(20)",    "nullable": false, "unique": true,  "primaryKey": true },
+          { "name": "policy_id",          "type": "varchar(25)",    "nullable": false, "unique": false },
+          { "name": "property_type",      "type": "varchar(30)",    "nullable": false, "unique": false,
+            "allowedValues": ["Single-Family Home", "Condo", "Townhouse", "Mobile Home",
+                              "Rental Property", "Commercial Building", "Warehouse", "Retail Store"] },
+          { "name": "address_line1",      "type": "varchar(100)",   "nullable": false, "unique": false },
+          { "name": "address_line2",      "type": "varchar(100)",   "nullable": true,  "unique": false },
+          { "name": "city",               "type": "varchar(60)",    "nullable": false, "unique": false },
+          { "name": "state",              "type": "char(2)",        "nullable": false, "unique": false },
+          { "name": "zip_code",           "type": "varchar(10)",    "nullable": false, "unique": false },
+          { "name": "year_built",         "type": "integer",        "nullable": true,  "unique": false,
+            "range": { "min": 1800, "max": 2025 } },
+          { "name": "square_footage",     "type": "integer",        "nullable": true,  "unique": false,
+            "range": { "min": 100 } },
+          { "name": "construction_type",  "type": "varchar(30)",    "nullable": true,  "unique": false,
+            "allowedValues": ["Frame", "Masonry", "Steel Frame", "Log", "Mixed"] },
+          { "name": "roof_type",          "type": "varchar(30)",    "nullable": true,  "unique": false,
+            "allowedValues": ["Asphalt Shingle", "Metal", "Tile", "Flat/Membrane", "Wood Shake"] },
+          { "name": "replacement_cost",   "type": "decimal(14,2)",  "nullable": false, "unique": false,
+            "range": { "min": 1000 },
+            "description": "Full replacement cost value (RCV) in USD" },
+          { "name": "actual_cash_value",  "type": "decimal(14,2)",  "nullable": true,  "unique": false,
+            "description": "Replacement cost minus depreciation (ACV)" },
+          { "name": "is_primary_residence","type": "boolean",       "nullable": false, "unique": false,
+            "default": true },
+          { "name": "flood_zone",         "type": "varchar(10)",    "nullable": true,  "unique": false,
+            "description": "FEMA flood zone designation, e.g. AE, X, VE" },
+          { "name": "protection_class",   "type": "integer",        "nullable": true,  "unique": false,
+            "range": { "min": 1, "max": 10 },
+            "description": "ISO Public Protection Class 1 (best) – 10 (worst)" }
+        ],
+        "foreignKeys": [
+          { "column": "policy_id", "referencedTable": "policies", "referencedColumn": "policy_id" }
+        ],
+        "businessRules": [
+          "replacement_cost must be > 0",
+          "actual_cash_value must be <= replacement_cost when not NULL",
+          "year_built range: 1800 to current year",
+          "protection_class range: 1–10"
+        ]
+      },
+
+      {
+        "name": "vehicles",
+        "description": "Motor vehicles covered under Auto or Commercial Auto policies",
+        "columns": [
+          { "name": "vehicle_id",         "type": "varchar(20)",    "nullable": false, "unique": true,  "primaryKey": true },
+          { "name": "policy_id",          "type": "varchar(25)",    "nullable": false, "unique": false },
+          { "name": "vin",                "type": "varchar(17)",    "nullable": false, "unique": true,
+            "pattern": "^[A-HJ-NPR-Z0-9]{17}$",
+            "description": "17-character Vehicle Identification Number" },
+          { "name": "year",               "type": "integer",        "nullable": false, "unique": false,
+            "range": { "min": 1981, "max": 2026 } },
+          { "name": "make",               "type": "varchar(50)",    "nullable": false, "unique": false,
+            "description": "Vehicle manufacturer, e.g. Toyota, Ford" },
+          { "name": "model",              "type": "varchar(50)",    "nullable": false, "unique": false },
+          { "name": "trim",               "type": "varchar(50)",    "nullable": true,  "unique": false,
+            "description": "Trim / sub-model, e.g. LX, Sport, Limited" },
+          { "name": "vehicle_type",       "type": "varchar(20)",    "nullable": false, "unique": false,
+            "allowedValues": ["Sedan", "SUV", "Truck", "Van", "Motorcycle",
+                              "RV", "ATV", "Commercial Truck", "Trailer"] },
+          { "name": "usage",              "type": "varchar(20)",    "nullable": false, "unique": false,
+            "allowedValues": ["Personal", "Commute", "Business", "Farm", "Rideshare"] },
+          { "name": "annual_mileage",     "type": "integer",        "nullable": true,  "unique": false,
+            "range": { "min": 0, "max": 200000 } },
+          { "name": "garaging_zip",       "type": "varchar(10)",    "nullable": false, "unique": false,
+            "description": "ZIP code where vehicle is primarily garaged/parked" },
+          { "name": "lienholder_name",    "type": "varchar(100)",   "nullable": true,  "unique": false,
+            "description": "Bank/lender name if vehicle is financed or leased" },
+          { "name": "lienholder_address", "type": "varchar(200)",   "nullable": true,  "unique": false },
+          { "name": "stated_value",       "type": "decimal(12,2)",  "nullable": false, "unique": false,
+            "range": { "min": 500 },
+            "description": "Insured/agreed value of the vehicle in USD" },
+          { "name": "anti_theft_device",  "type": "boolean",        "nullable": false, "unique": false,
+            "default": false },
+          { "name": "safety_features",    "type": "varchar(200)",   "nullable": true,  "unique": false,
+            "description": "Comma-separated list: ABS, Airbag, ESC, Backup Camera, etc." }
+        ],
+        "foreignKeys": [
+          { "column": "policy_id", "referencedTable": "policies", "referencedColumn": "policy_id" }
+        ],
+        "businessRules": [
+          "vin must be exactly 17 chars, no I, O, or Q",
+          "year range: 1981 to current year + 1",
+          "stated_value must be > 0",
+          "annual_mileage range: 0 to 200,000"
+        ]
+      },
+
+      {
+        "name": "drivers",
+        "description": "Licensed drivers listed on an auto policy",
+        "columns": [
+          { "name": "driver_id",          "type": "varchar(20)",    "nullable": false, "unique": true,  "primaryKey": true },
+          { "name": "policy_id",          "type": "varchar(25)",    "nullable": false, "unique": false },
+          { "name": "policyholder_id",    "type": "varchar(20)",    "nullable": false, "unique": false,
+            "description": "Links back to the named insured or listed household member" },
+          { "name": "first_name",         "type": "varchar(50)",    "nullable": false, "unique": false },
+          { "name": "last_name",          "type": "varchar(50)",    "nullable": false, "unique": false },
+          { "name": "date_of_birth",      "type": "date",           "nullable": false, "unique": false,
+            "pii": true, "piiCategory": "DATE_OF_BIRTH",
+            "businessRule": "Driver must be >= 16 years old" },
+          { "name": "gender",             "type": "varchar(10)",    "nullable": true,  "unique": false },
+          { "name": "marital_status",     "type": "varchar(15)",    "nullable": true,  "unique": false,
+            "allowedValues": ["Single", "Married", "Divorced", "Widowed"] },
+          { "name": "license_number",     "type": "varchar(30)",    "nullable": false, "unique": false,
+            "pii": true, "piiCategory": "DRIVERS_LICENSE" },
+          { "name": "license_state",      "type": "char(2)",        "nullable": false, "unique": false },
+          { "name": "license_status",     "type": "varchar(20)",    "nullable": false, "unique": false,
+            "allowedValues": ["Valid", "Suspended", "Revoked", "Expired", "International"] },
+          { "name": "years_licensed",     "type": "integer",        "nullable": true,  "unique": false,
+            "range": { "min": 0, "max": 80 } },
+          { "name": "sr22_required",      "type": "boolean",        "nullable": false, "unique": false,
+            "default": false,
+            "description": "True if state-mandated SR-22 financial responsibility filing is required" },
+          { "name": "good_student_discount","type": "boolean",      "nullable": false, "unique": false,
+            "default": false },
+          { "name": "defensive_driving_cert","type": "boolean",     "nullable": false, "unique": false,
+            "default": false },
+          { "name": "relationship_to_insured","type": "varchar(30)","nullable": false, "unique": false,
+            "allowedValues": ["Named Insured", "Spouse", "Child", "Parent",
+                              "Sibling", "Other Relative", "Other"] }
+        ],
+        "foreignKeys": [
+          { "column": "policy_id",       "referencedTable": "policies",      "referencedColumn": "policy_id" },
+          { "column": "policyholder_id", "referencedTable": "policyholders", "referencedColumn": "policyholder_id" }
+        ],
+        "businessRules": [
+          "date_of_birth: driver must be >= 16 years old",
+          "years_licensed must be <= (current year - license year)",
+          "sr22_required = true triggers surcharge in premium calculation"
+        ]
+      },
+
+      {
+        "name": "claims",
+        "description": "Insurance claims filed against a policy",
+        "columns": [
+          { "name": "claim_id",           "type": "varchar(25)",    "nullable": false, "unique": true,  "primaryKey": true,
+            "description": "Unique claim number. Format: CLM-YYYY-XXXXXXXXXX" },
+          { "name": "policy_id",          "type": "varchar(25)",    "nullable": false, "unique": false },
+          { "name": "claimant_id",        "type": "varchar(20)",    "nullable": false, "unique": false,
+            "description": "Policyholder or third-party claimant ID" },
+          { "name": "loss_date",          "type": "date",           "nullable": false, "unique": false,
+            "description": "Date the loss/incident occurred" },
+          { "name": "report_date",        "type": "date",           "nullable": false, "unique": false,
+            "description": "Date the claim was reported to the insurer" },
+          { "name": "loss_type",          "type": "varchar(40)",    "nullable": false, "unique": false,
+            "allowedValues": [
+              "Collision", "Comprehensive", "Theft", "Vandalism",
+              "Fire", "Water Damage", "Wind/Hail", "Flood",
+              "Earthquake", "Liability – Bodily Injury", "Liability – Property Damage",
+              "Medical Payments", "Slip and Fall", "Glass Breakage", "Other"
+            ] },
+          { "name": "loss_description",   "type": "text",           "nullable": true,  "unique": false },
+          { "name": "loss_location",      "type": "varchar(200)",   "nullable": true,  "unique": false },
+          { "name": "at_fault",           "type": "boolean",        "nullable": true,  "unique": false,
+            "description": "TRUE if insured was determined to be at fault" },
+          { "name": "status",             "type": "varchar(25)",    "nullable": false, "unique": false,
+            "allowedValues": ["Open", "Under Investigation", "Pending Payment",
+                              "Closed – Paid", "Closed – Denied", "Closed – Withdrawn",
+                              "Subrogation", "Litigation"],
+            "default": "Open" },
+          { "name": "estimated_loss_amount","type": "decimal(14,2)","nullable": true,  "unique": false,
+            "range": { "min": 0 } },
+          { "name": "reserved_amount",    "type": "decimal(14,2)",  "nullable": true,  "unique": false,
+            "description": "Case reserve set by claims adjuster" },
+          { "name": "paid_amount",        "type": "decimal(14,2)",  "nullable": false, "unique": false,
+            "default": 0, "range": { "min": 0 } },
+          { "name": "deductible_applied", "type": "decimal(10,2)",  "nullable": false, "unique": false,
+            "default": 0 },
+          { "name": "adjuster_id",        "type": "varchar(20)",    "nullable": true,  "unique": false,
+            "description": "Internal claims adjuster employee ID" },
+          { "name": "fraud_indicator",    "type": "boolean",        "nullable": false, "unique": false,
+            "default": false,
+            "description": "Flagged by SIU (Special Investigations Unit)" },
+          { "name": "subrogation_amount", "type": "decimal(12,2)",  "nullable": true,  "unique": false,
+            "range": { "min": 0 },
+            "description": "Amount recovered from liable third party" },
+          { "name": "close_date",         "type": "date",           "nullable": true,  "unique": false },
+          { "name": "created_at",         "type": "timestamp",      "nullable": false, "unique": false }
+        ],
+        "foreignKeys": [
+          { "column": "policy_id",    "referencedTable": "policies",      "referencedColumn": "policy_id" },
+          { "column": "claimant_id",  "referencedTable": "policyholders", "referencedColumn": "policyholder_id" }
+        ],
+        "businessRules": [
+          "loss_date must be within policy effective_date and expiration_date",
+          "report_date must be >= loss_date",
+          "close_date must be >= report_date when set",
+          "paid_amount must be <= reserved_amount when status is Closed – Paid",
+          "paid_amount must be <= (limit_per_occurrence - deductible_applied)",
+          "fraud_indicator = true must trigger SIU review workflow",
+          "subrogation_amount must be <= paid_amount"
+        ]
+      },
+
+      {
+        "name": "claim_payments",
+        "description": "Individual payment disbursements made against a claim",
+        "columns": [
+          { "name": "payment_id",         "type": "varchar(25)",    "nullable": false, "unique": true,  "primaryKey": true },
+          { "name": "claim_id",           "type": "varchar(25)",    "nullable": false, "unique": false },
+          { "name": "payment_date",       "type": "date",           "nullable": false, "unique": false },
+          { "name": "payee_name",         "type": "varchar(100)",   "nullable": false, "unique": false,
+            "pii": true, "piiCategory": "NAME" },
+          { "name": "payment_type",       "type": "varchar(30)",    "nullable": false, "unique": false,
+            "allowedValues": ["Indemnity", "Medical", "Legal Expense", "Public Adjuster",
+                              "Salvage", "Subrogation Recovery", "Expense – Other"] },
+          { "name": "payment_method",     "type": "varchar(20)",    "nullable": false, "unique": false,
+            "allowedValues": ["Check", "ACH", "Wire Transfer", "Credit Card", "Zelle"] },
+          { "name": "amount",             "type": "decimal(12,2)",  "nullable": false, "unique": false,
+            "range": { "min": 0.01 } },
+          { "name": "check_number",       "type": "varchar(20)",    "nullable": true,  "unique": false },
+          { "name": "bank_account_masked","type": "varchar(20)",    "nullable": true,  "unique": false,
+            "pii": true, "piiCategory": "BANK_ACCOUNT",
+            "description": "Last 4 digits only, e.g. ****1234" },
+          { "name": "void_flag",          "type": "boolean",        "nullable": false, "unique": false,
+            "default": false },
+          { "name": "void_reason",        "type": "varchar(100)",   "nullable": true,  "unique": false },
+          { "name": "created_at",         "type": "timestamp",      "nullable": false, "unique": false }
+        ],
+        "foreignKeys": [
+          { "column": "claim_id", "referencedTable": "claims", "referencedColumn": "claim_id" }
+        ],
+        "businessRules": [
+          "amount must be > 0",
+          "void_reason is mandatory when void_flag = true",
+          "sum of non-voided amounts per claim must not exceed claim.reserved_amount",
+          "bank_account_masked must show last 4 digits only"
+        ]
+      },
+
+      {
+        "name": "endorsements",
+        "description": "Policy amendments / riders that modify coverage mid-term",
+        "columns": [
+          { "name": "endorsement_id",     "type": "varchar(25)",    "nullable": false, "unique": true,  "primaryKey": true },
+          { "name": "policy_id",          "type": "varchar(25)",    "nullable": false, "unique": false },
+          { "name": "endorsement_type",   "type": "varchar(50)",    "nullable": false, "unique": false,
+            "allowedValues": [
+              "Add Vehicle", "Remove Vehicle", "Add Driver", "Remove Driver",
+              "Coverage Increase", "Coverage Decrease", "Deductible Change",
+              "Address Change", "Lienholder Change", "Named Insured Change",
+              "Renewal", "Rewrite", "Reinstatement"
+            ] },
+          { "name": "effective_date",     "type": "date",           "nullable": false, "unique": false,
+            "description": "Date the endorsement takes effect" },
+          { "name": "premium_change",     "type": "decimal(10,2)",  "nullable": false, "unique": false,
+            "description": "Positive = additional premium; Negative = return premium" },
+          { "name": "description",        "type": "text",           "nullable": true,  "unique": false },
+          { "name": "issued_by",          "type": "varchar(20)",    "nullable": false, "unique": false,
+            "description": "Agent ID or underwriter employee ID who issued this endorsement" },
+          { "name": "created_at",         "type": "timestamp",      "nullable": false, "unique": false }
+        ],
+        "foreignKeys": [
+          { "column": "policy_id", "referencedTable": "policies", "referencedColumn": "policy_id" }
+        ],
+        "businessRules": [
+          "effective_date must be between policy effective_date and expiration_date",
+          "Coverage Increase endorsement must be accompanied by premium_change >= 0",
+          "Coverage Decrease endorsement must be accompanied by premium_change <= 0",
+          "Remove Vehicle: at least one vehicle must remain on policy after removal",
+          "Remove Driver: named insured cannot be removed"
+        ]
+      }
+
+    ],
+
+    "generationOrder": [
+      "agents",
+      "policyholders",
+      "policies",
+      "coverages",
+      "insured_properties",
+      "vehicles",
+      "drivers",
+      "claims",
+      "claim_payments",
+      "endorsements"
+    ],
+
+    "piiFields": [
+      { "table": "policyholders", "column": "ssn_encrypted",    "category": "SSN",             "maskingStrategy": "TOKENIZE" },
+      { "table": "policyholders", "column": "email",            "category": "EMAIL",           "maskingStrategy": "PSEUDONYMIZE" },
+      { "table": "policyholders", "column": "phone",            "category": "PHONE",           "maskingStrategy": "PARTIAL_MASK" },
+      { "table": "policyholders", "column": "address_line1",    "category": "ADDRESS",         "maskingStrategy": "GENERALIZE" },
+      { "table": "policyholders", "column": "date_of_birth",    "category": "DATE_OF_BIRTH",   "maskingStrategy": "YEAR_ONLY" },
+      { "table": "policyholders", "column": "credit_score",     "category": "FINANCIAL",       "maskingStrategy": "RANGE_BUCKET" },
+      { "table": "drivers",       "column": "license_number",   "category": "DRIVERS_LICENSE", "maskingStrategy": "TOKENIZE" },
+      { "table": "drivers",       "column": "date_of_birth",    "category": "DATE_OF_BIRTH",   "maskingStrategy": "YEAR_ONLY" },
+      { "table": "agents",        "column": "email",            "category": "EMAIL",           "maskingStrategy": "PSEUDONYMIZE" },
+      { "table": "agents",        "column": "phone",            "category": "PHONE",           "maskingStrategy": "PARTIAL_MASK" },
+      { "table": "claim_payments","column": "payee_name",       "category": "NAME",            "maskingStrategy": "PSEUDONYMIZE" },
+      { "table": "claim_payments","column": "bank_account_masked","category": "BANK_ACCOUNT",  "maskingStrategy": "LAST_4_ONLY" }
+    ],
+
+    "keyBusinessRules": [
+      "Policy expiration_date must be > effective_date",
+      "Claim loss_date must fall within the policy period",
+      "Driver must be >= 16 years old",
+      "Policyholder must be >= 16 years old",
+      "Paid claim amount must not exceed coverage limit minus deductible",
+      "Sum of claim_payments per claim must not exceed claim reserved_amount",
+      "VIN must be exactly 17 characters, no I/O/Q",
+      "SR-22 drivers trigger a mandatory surcharge",
+      "Credit score must be 300–850",
+      "Protection class must be 1–10",
+      "Endorsement effective_date must be within policy period",
+      "At least one vehicle must remain on an auto policy after a Remove Vehicle endorsement"
+    ]
+  }
+}

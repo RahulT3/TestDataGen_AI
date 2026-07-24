@@ -13,7 +13,7 @@ const logger = require('../utils/logger');
 const { ensureDir } = require('../utils/fileHandler');
 
 // ── Ensure output directories exist ───────────────────────────────────────
-['ui', 'api', 'etl', 'database'].forEach((t) => {
+['ui', 'api', 'etl', 'database', 'integration'].forEach((t) => {
   ensureDir(path.resolve(config.paths.outputBase, t));
 });
 ensureDir(path.resolve(config.paths.logs));
@@ -35,22 +35,38 @@ app.use(
   })
 );
 
+// ── Static assets (UI templates) ───────────────────────────────────────────
+const templatesDir = path.join(__dirname, '../templates');
+app.use('/ui/static', express.static(templatesDir));
+
+// ── UI Dashboard ───────────────────────────────────────────────────────────
+app.get('/ui', (req, res) => {
+  res.sendFile(path.join(templatesDir, 'index.html'));
+});
+
 // ── Routes ─────────────────────────────────────────────────────────────────
 app.use('/api', routes);
 
-// Root
+// Root – redirect browsers to UI, JSON clients get service info
 app.get('/', (req, res) => {
+  const wantHtml = req.headers.accept && req.headers.accept.includes('text/html');
+  if (wantHtml) return res.redirect('/ui');
   res.json({
     name: 'TestDataGen AI',
     description: 'Multi-Agent Intelligent Test Data Generation Platform',
-    version: '1.0.0',
+    version: '2.0.0',
+    ui: 'http://localhost:' + config.server.port + '/ui',
     endpoints: {
-      health: 'GET /api/health',
-      generate: 'POST /api/generate',
-      quickGenerate: 'POST /api/generate/quick',
-      saveSchema: 'POST /api/schema',
-      getSchema: 'GET /api/schema/:name',
-      domains: 'GET /api/domains',
+      ui:           'GET  /ui',
+      health:       'GET  /api/health',
+      generate:     'POST /api/generate',
+      quickGenerate:'POST /api/generate/quick',
+      convert:      'POST /api/convert',
+      agents:       'GET  /api/agents',
+      formats:      'GET  /api/formats',
+      domains:      'GET  /api/domains',
+      saveSchema:   'POST /api/schema',
+      getSchema:    'GET  /api/schema/:name',
     },
     docs: 'See README.md for full API documentation',
   });

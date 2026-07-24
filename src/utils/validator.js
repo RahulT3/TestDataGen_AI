@@ -2,7 +2,7 @@
 
 const Joi = require('joi');
 
-const DOMAINS = ['banking', 'healthcare', 'finance', 'insurance', 'retail', 'ecommerce', 'telecom', 'manufacturing', 'hr', 'education', 'generic'];
+const DOMAINS = ['banking', 'healthcare', 'finance', 'insurance', 'retail', 'ecommerce', 'telecom', 'manufacturing', 'hr', 'education', 'generic', 'eventhub', 'registration', 'eventhub_login', 'login'];
 const TEST_TYPES = ['ui', 'api', 'etl', 'database', 'integration', 'all'];
 const OUTPUT_FORMATS = ['json', 'csv', 'tsv', 'sql', 'xml', 'excel', 'parquet', 'avro'];
 const REGULATIONS = ['GDPR', 'HIPAA', 'PCI_DSS', 'CCPA', 'SOX'];

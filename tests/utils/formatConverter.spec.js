@@ -101,7 +101,8 @@ describe('toJSON', () => {
 describe('toCSV', () => {
   test('returns header row + data rows', () => {
     const out = toCSV(SIMPLE_ROWS);
-    const lines = out.split('\r\n');
+    // Strip UTF-8 BOM (\uFEFF) before splitting so line assertions are BOM-agnostic
+    const lines = out.replace(/^\uFEFF/, '').split('\r\n');
     expect(lines[0]).toBe('id,name,email,active,score');
     expect(lines).toHaveLength(4); // header + 3 rows
   });
@@ -142,8 +143,8 @@ describe('toCSV', () => {
     expect(out).toContain('"{"'); // nested object → JSON-stringified, then quoted
   });
 
-  test('empty array returns empty string', () => {
-    expect(toCSV(EMPTY)).toBe('');
+  test('empty array returns BOM-only string', () => {
+    expect(toCSV(EMPTY)).toBe('\uFEFF');
   });
 });
 
@@ -152,7 +153,8 @@ describe('toCSV', () => {
 describe('toTSV', () => {
   test('columns are tab-separated', () => {
     const out = toTSV(SIMPLE_ROWS);
-    const headerLine = out.split('\r\n')[0];
+    // Strip UTF-8 BOM before checking header content
+    const headerLine = out.replace(/^\uFEFF/, '').split('\r\n')[0];
     expect(headerLine).toBe('id\tname\temail\tactive\tscore');
   });
 
@@ -166,8 +168,8 @@ describe('toTSV', () => {
     expect(out).toContain('"col1\tcol2"');
   });
 
-  test('empty array returns empty string', () => {
-    expect(toTSV(EMPTY)).toBe('');
+  test('empty array returns BOM-only string', () => {
+    expect(toTSV(EMPTY)).toBe('\uFEFF');
   });
 });
 

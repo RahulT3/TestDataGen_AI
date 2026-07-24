@@ -83,6 +83,22 @@ class TestDataOrchestrator {
     const startTime = Date.now();
     const agentsRun = [];
 
+    // Server-side domain inference: if caller sent domain="generic" but the
+    // requirements text contains registration/EventHub keywords, promote the
+    // domain so Agent2 generates the correct 3-field registration data.
+    const REGISTRATION_RE = /eventhub|create[\s-]?account|confirm[\s-]?password|registration|sign[\s-]?up/i;
+    const LOGIN_RE = /\b(log[\s-]?in|sign[\s-]?in|login|QA-AUTH-002|remember[\s-]?me|account[\s-]?lock|session[\s-]?expire|forgot[\s-]?password)\b/i;
+
+    if (request.domain === 'generic' && request.requirements) {
+      if (LOGIN_RE.test(request.requirements)) {
+        request = { ...request, domain: 'eventhub_login' };
+        logger.info(`[Orchestrator] Domain auto-promoted to 'eventhub_login' based on requirements text`);
+      } else if (REGISTRATION_RE.test(request.requirements)) {
+        request = { ...request, domain: 'eventhub' };
+        logger.info(`[Orchestrator] Domain auto-promoted to 'eventhub' based on requirements text`);
+      }
+    }
+
     logger.info(`[Orchestrator] ═══ Pipeline START [${runId}] ═══ testType=${request.testType} domain=${request.domain} records=${request.recordCount}`);
 
     // ── Stage 0: Pre-Processing (parallel, independent) ───────────────────

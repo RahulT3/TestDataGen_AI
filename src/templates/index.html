@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TestDataGen AI – Dashboard</title>
+<style>
+/* ── Reset & Base ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, "Segoe UI", system-ui, sans-serif; font-size: 14px;
+       line-height: 1.6; background: #f0f2f5; color: #1f2328; min-height: 100vh; }
+
+/* ── Layout ── */
+.shell   { display: flex; flex-direction: column; min-height: 100vh; }
+.topbar  { background: #1f2328; color: #fff; padding: 0 24px; height: 52px;
+           display: flex; align-items: center; gap: 14px; position: sticky; top: 0; z-index: 100; }
+.topbar h1 { font-size: 16px; font-weight: 700; letter-spacing: -.3px; }
+.topbar .badge { background: #3b82d4; color: #fff; font-size: 11px; font-weight: 600;
+                 padding: 2px 8px; border-radius: 12px; }
+.topbar .spacer { flex: 1; }
+.topbar a { color: #9ca3af; font-size: 12px; text-decoration: none; }
+.topbar a:hover { color: #fff; }
+
+.main  { display: grid; grid-template-columns: 320px 1fr; gap: 0; flex: 1; }
+.panel { padding: 20px; overflow-y: auto; height: calc(100vh - 52px); }
+.left  { background: #fff; border-right: 1px solid #e5e7eb; }
+.right { background: #f0f2f5; }
+
+/* ── Section headings ── */
+.sec-title { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+             color: #57606a; margin: 20px 0 8px; }
+.sec-title:first-child { margin-top: 0; }
+
+/* ── Form controls ── */
+label   { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 3px; }
+select, input[type=number], input[type=text], textarea {
+  width: 100%; padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 5px;
+  font-size: 13px; font-family: inherit; background: #fff; color: #1f2328;
+  transition: border-color .15s; margin-bottom: 10px; }
+select:focus, input:focus, textarea:focus
+  { outline: none; border-color: #3b82d4; box-shadow: 0 0 0 3px rgba(59,130,212,.15); }
+textarea { resize: vertical; min-height: 72px; }
+
+/* checkboxes */
+.check-row { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
+.check-row input[type=checkbox] { width: 15px; height: 15px; accent-color: #3b82d4; cursor: pointer; }
+.check-row label { margin: 0; font-weight: 400; cursor: pointer; }
+
+/* ── Regulation pills ── */
+.reg-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.reg-pill { display: flex; align-items: center; gap: 4px; padding: 3px 9px;
+            border: 1px solid #d1d5db; border-radius: 12px; cursor: pointer;
+            font-size: 12px; background: #fff; user-select: none; transition: all .15s; }
+.reg-pill input { display: none; }
+.reg-pill.selected { background: #eff6ff; border-color: #3b82d4; color: #1d4ed8; font-weight: 600; }
+
+/* ── Primary button ── */
+.btn-primary { width: 100%; padding: 10px; background: #3b82d4; color: #fff; border: none;
+               border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer;
+               transition: background .15s; margin-top: 4px; }
+.btn-primary:hover:not(:disabled) { background: #2563eb; }
+.btn-primary:disabled { background: #93c5fd; cursor: not-allowed; }
+
+/* ── Agent cards ── */
+.agent-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+.agent-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 7px;
+              padding: 11px 12px; position: relative; }
+.agent-card .num { position: absolute; top: 8px; right: 10px;
+                   background: #e5e7eb; color: #57606a; border-radius: 50%;
+                   width: 20px; height: 20px; font-size: 11px; font-weight: 700;
+                   display: flex; align-items: center; justify-content: center; }
+.agent-card .num.ran { background: #22c55e; color: #fff; }
+.agent-card .aname { font-size: 12px; font-weight: 700; color: #1f2328; line-height: 1.3; }
+.agent-card .astage { font-size: 10px; color: #57606a; margin-top: 1px; }
+.agent-card .role { font-size: 11px; color: #6b7280; margin-top: 4px; line-height: 1.4; }
+
+/* ── Status / progress ── */
+.status-bar { background: #fff; border: 1px solid #e5e7eb; border-radius: 7px;
+              padding: 14px 16px; margin-bottom: 16px; }
+.status-bar .top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.spinner { width: 16px; height: 16px; border: 2px solid #d1d5db;
+           border-top-color: #3b82d4; border-radius: 50%;
+           animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.status-label { font-size: 13px; font-weight: 600; }
+.progress-track { background: #e5e7eb; border-radius: 4px; height: 6px; }
+.progress-fill  { background: #3b82d4; border-radius: 4px; height: 6px;
+                  transition: width .4s ease; }
+
+/* ── Score pills ── */
+.score-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.score-pill { flex: 1; min-width: 90px; background: #fff; border: 1px solid #e5e7eb;
+              border-radius: 7px; padding: 10px 12px; text-align: center; }
+.score-pill .val { font-size: 24px; font-weight: 700; color: #3b82d4; line-height: 1; }
+.score-pill .key { font-size: 10px; color: #57606a; margin-top: 2px; text-transform: uppercase;
+                   letter-spacing: .05em; }
+.score-pill.green .val { color: #22c55e; }
+.score-pill.red   .val { color: #ef4444; }
+.score-pill.amber .val { color: #f59e0b; }
+
+/* ── Tabs ── */
+.tabs { display: flex; gap: 2px; border-bottom: 2px solid #e5e7eb; margin-bottom: 14px; }
+.tab  { padding: 7px 14px; cursor: pointer; font-size: 13px; font-weight: 500;
+        color: #6b7280; border-bottom: 2px solid transparent; margin-bottom: -2px;
+        border-radius: 4px 4px 0 0; transition: all .15s; }
+.tab:hover { color: #1f2328; background: #f3f4f6; }
+.tab.active { color: #3b82d4; border-bottom-color: #3b82d4; font-weight: 700; }
+
+/* ── Download bar ── */
+.dl-bar { background: #fff; border: 1px solid #e5e7eb; border-radius: 7px;
+          padding: 12px 14px; margin-bottom: 14px; display: flex;
+          align-items: center; gap: 10px; flex-wrap: wrap; }
+.dl-bar .dl-label { font-size: 12px; font-weight: 600; color: #374151; }
+.dl-btn { padding: 5px 12px; border: 1px solid #d1d5db; border-radius: 5px;
+          background: #f9fafb; font-size: 12px; font-weight: 600; cursor: pointer;
+          color: #374151; transition: all .15s; }
+.dl-btn:hover { background: #3b82d4; color: #fff; border-color: #3b82d4; }
+.dl-btn.txt  { border-color: #94a3b8; }
+.dl-btn.csv  { border-color: #22c55e; }
+.dl-btn.xml  { border-color: #f59e0b; }
+.dl-btn.json { border-color: #3b82f6; }
+.dl-btn.tsv  { border-color: #8b5cf6; }
+.dl-btn.sql  { border-color: #ef4444; }
+
+/* ── Code viewer ── */
+.code-wrap { background: #1e2433; border-radius: 7px; padding: 16px;
+             overflow: auto; max-height: 480px; position: relative; }
+.code-wrap pre { color: #e2e8f0; font-size: 12px; font-family: "Cascadia Code","Fira Code",
+                 "Consolas", monospace; line-height: 1.6; white-space: pre-wrap; word-break: break-all; }
+.copy-btn { position: absolute; top: 10px; right: 10px; padding: 4px 10px;
+            background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2);
+            color: #e2e8f0; border-radius: 4px; font-size: 11px; cursor: pointer; }
+.copy-btn:hover { background: rgba(255,255,255,.22); }
+
+/* ── Empty state ── */
+.empty { text-align: center; padding: 60px 20px; color: #9ca3af; }
+.empty svg { margin-bottom: 14px; }
+.empty h3 { font-size: 16px; color: #6b7280; margin-bottom: 6px; }
+.empty p  { font-size: 13px; }
+
+/* ── Alert ── */
+.alert { border-radius: 6px; padding: 10px 14px; font-size: 13px; margin-bottom: 14px; }
+.alert.error { background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; }
+.alert.info  { background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; }
+
+/* ── Privacy report ── */
+.pii-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.pii-table th { background: #f7f8fa; border-bottom: 2px solid #e5e7eb; padding: 6px 10px;
+                text-align: left; font-size: 11px; text-transform: uppercase;
+                letter-spacing: .05em; color: #57606a; }
+.pii-table td { border-bottom: 1px solid #f0f0f0; padding: 6px 10px; vertical-align: top; }
+.risk-badge { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 10px; font-weight: 700; }
+.risk-HIGH   { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+.risk-MEDIUM { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+.risk-LOW    { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+
+/* ── Coverage gaps ── */
+.gap-list { list-style: none; }
+.gap-item { background: #fff; border: 1px solid #e5e7eb; border-left: 3px solid #f59e0b;
+            border-radius: 5px; padding: 8px 12px; margin-bottom: 7px; font-size: 13px; }
+.gap-item .gap-title { font-weight: 600; color: #1f2328; }
+.gap-item .gap-rec   { font-size: 12px; color: #57606a; margin-top: 2px; }
+
+/* ── Rich test-data sections ── */
+.td-section { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px;
+              margin-bottom: 14px; overflow: hidden; }
+.td-section-hdr { display: flex; align-items: center; justify-content: space-between;
+                  padding: 10px 14px; border-bottom: 1px solid #e5e7eb; cursor: pointer;
+                  user-select: none; }
+.td-section-hdr:hover { background: #f7f8fa; }
+.td-section-title { font-size: 13px; font-weight: 700; color: #1f2328; }
+.td-section-meta  { font-size: 11px; color: #57606a; }
+.td-badge { display: inline-block; padding: 2px 9px; border-radius: 10px;
+            font-size: 11px; font-weight: 700; margin-left: 8px; }
+.td-badge.pass    { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+.td-badge.fail    { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+.td-badge.edge    { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+.td-badge.bv      { background: #faf5ff; color: #6d28d9; border: 1px solid #ddd6fe; }
+.td-badge.count   { background: #f7f8fa; color: #374151; border: 1px solid #e5e7eb; }
+.td-section-body  { overflow-x: auto; }
+.td-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.td-table th { background: #f7f8fa; border-bottom: 2px solid #e5e7eb; padding: 6px 10px;
+               text-align: left; font-size: 11px; text-transform: uppercase;
+               letter-spacing: .04em; color: #57606a; white-space: nowrap; }
+.td-table td { border-bottom: 1px solid #f0f0f0; padding: 6px 10px; vertical-align: top;
+               font-size: 12px; color: #1f2328; word-break: break-all; }
+.td-table tr:last-child td { border-bottom: none; }
+.td-table .mono { font-family: "Cascadia Code","Fira Code","Consolas",monospace; font-size: 11px; }
+.td-table .muted { color: #57606a; font-style: italic; }
+.td-table .tag-pass { color: #166534; font-weight: 700; }
+.td-table .tag-fail { color: #dc2626; font-weight: 700; }
+.td-table .tag-edge { color: #1d4ed8; font-weight: 700; }
+.td-chevron { font-size: 12px; color: #9ca3af; transition: transform .2s; }
+.td-chevron.open { transform: rotate(90deg); }
+
+/* ── Responsive ── */
+@media(max-width:860px) {
+  .main { grid-template-columns: 1fr; }
+  .panel { height: auto; }
+  .agent-grid { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- ── Top Bar ── -->
+<header class="topbar">
+  <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+    <rect width="22" height="22" rx="5" fill="#3b82d4"/>
+    <circle cx="11" cy="8" r="3" fill="#fff"/>
+    <path d="M5 18c0-3.314 2.686-6 6-6s6 2.686 6 6" stroke="#fff" stroke-width="1.8" fill="none"/>
+  </svg>
+  <h1>TestDataGen AI</h1>
+  <span class="badge">11 Agents</span>
+  <div class="spacer"></div>
+  <a href="/api/health" target="_blank">API Health</a>
+  &nbsp;·&nbsp;
+  <a href="/api/agents" target="_blank">Agent Catalog</a>
+  &nbsp;·&nbsp;
+  <a href="/api/formats" target="_blank">Formats</a>
+</header>
+
+<div class="main">
+
+  <!-- ══════════ LEFT PANEL – Controls ══════════ -->
+  <aside class="panel left" id="leftPanel">
+
+    <div class="sec-title">Test Configuration</div>
+
+    <label for="selTestType">Test Type</label>
+    <select id="selTestType">
+      <option value="all">All (UI + API + ETL + Integration)</option>
+      <option value="ui">UI – Form & Edge Case Data</option>
+      <option value="api">API – REST Scenarios</option>
+      <option value="etl">ETL – Source / Target Data</option>
+      <option value="database">Database – SQL INSERTs</option>
+      <option value="integration">Integration – E2E Workflows</option>
+    </select>
+
+    <label for="selDomain">Domain</label>
+    <select id="selDomain">
+      <option value="generic">Generic</option>
+      <option value="eventhub">EventHub / Registration (QA-AUTH-001)</option>
+      <option value="eventhub_login">EventHub / Login (QA-AUTH-002)</option>
+      <option value="banking">Banking</option>
+      <option value="healthcare">Healthcare</option>
+      <option value="finance">Finance</option>
+      <option value="insurance">Insurance (P&amp;C)</option>
+      <option value="ecommerce">E-Commerce</option>
+      <option value="retail">Retail</option>
+      <option value="telecom">Telecom</option>
+      <option value="manufacturing">Manufacturing</option>
+      <option value="hr">Human Resources</option>
+      <option value="education">Education</option>
+    </select>
+
+    <label for="numRecords">Record Count <span style="font-weight:400;color:#9ca3af">(1–10 000)</span></label>
+    <input type="number" id="numRecords" value="10" min="1" max="10000">
+
+    <div class="sec-title">Options</div>
+
+    <div class="check-row">
+      <input type="checkbox" id="chkEdge" checked>
+      <label for="chkEdge">Include edge cases</label>
+    </div>
+    <div class="check-row">
+      <input type="checkbox" id="chkNeg">
+      <label for="chkNeg">Include negative / security data</label>
+    </div>
+
+    <div class="sec-title">Regulations</div>
+    <div class="reg-grid" id="regGrid">
+      <label class="reg-pill" id="rGDPR"><input type="checkbox" value="GDPR">GDPR</label>
+      <label class="reg-pill" id="rHIPAA"><input type="checkbox" value="HIPAA">HIPAA</label>
+      <label class="reg-pill" id="rPCI"><input type="checkbox" value="PCI_DSS">PCI-DSS</label>
+      <label class="reg-pill" id="rCCPA"><input type="checkbox" value="CCPA">CCPA</label>
+      <label class="reg-pill" id="rSOX"><input type="checkbox" value="SOX">SOX</label>
+    </div>
+
+    <div class="sec-title">Requirements <span style="font-weight:400;color:#9ca3af">(optional)</span></div>
+    <textarea id="txtReqs" placeholder="Paste user stories or acceptance criteria here…&#10;e.g. As a customer I want to open a savings account. Balance must be >= 0. Age >= 18."></textarea>
+
+    <button class="btn-primary" id="btnGenerate" onclick="runGenerate()">
+      ⚡ Generate Test Data
+    </button>
+
+    <!-- Agent Cards -->
+    <div class="sec-title" style="margin-top:24px">Agents</div>
+    <div class="agent-grid" id="agentGrid">
+      <!-- populated by JS -->
+    </div>
+
+  </aside>
+
+  <!-- ══════════ RIGHT PANEL – Results ══════════ -->
+  <main class="panel right" id="rightPanel">
+
+    <!-- Empty state -->
+    <div id="emptyState" class="empty">
+      <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+        <rect width="64" height="64" rx="16" fill="#e5e7eb"/>
+        <rect x="16" y="20" width="32" height="4" rx="2" fill="#9ca3af"/>
+        <rect x="16" y="30" width="24" height="4" rx="2" fill="#d1d5db"/>
+        <rect x="16" y="40" width="28" height="4" rx="2" fill="#d1d5db"/>
+      </svg>
+      <h3>No data generated yet</h3>
+      <p>Configure the options on the left and click<br><strong>Generate Test Data</strong> to start.</p>
+    </div>
+
+    <!-- Results (hidden until first run) -->
+    <div id="resultsArea" style="display:none">
+
+      <!-- Progress bar (shown during run) -->
+      <div class="status-bar" id="progressBar" style="display:none">
+        <div class="top">
+          <div class="spinner"></div>
+          <span class="status-label" id="statusLabel">Running pipeline…</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+      </div>
+
+      <!-- Error alert -->
+      <div class="alert error" id="errAlert" style="display:none"></div>
+
+      <!-- Score row -->
+      <div class="score-row" id="scoreRow">
+        <div class="score-pill green">
+          <div class="val" id="scoreVal">–</div>
+          <div class="key">Quality Score</div>
+        </div>
+        <div class="score-pill blue">
+          <div class="val" id="coverageVal">–</div>
+          <div class="key">Coverage %</div>
+        </div>
+        <div class="score-pill amber">
+          <div class="val" id="piiVal">–</div>
+          <div class="key">PII Fields</div>
+        </div>
+        <div class="score-pill">
+          <div class="val" id="agentsVal">–</div>
+          <div class="key">Agents Run</div>
+        </div>
+        <div class="score-pill">
+          <div class="val" id="durationVal">–</div>
+          <div class="key">Duration ms</div>
+        </div>
+      </div>
+
+      <!-- Download bar -->
+      <div class="dl-bar" id="dlBar">
+        <span class="dl-label">⬇ Download:</span>
+        <button class="dl-btn json" onclick="downloadAs('json')">JSON</button>
+        <button class="dl-btn csv"  onclick="downloadAs('csv')">CSV</button>
+        <button class="dl-btn xml"  onclick="downloadAs('xml')">XML</button>
+        <button class="dl-btn txt"  onclick="downloadAs('txt')">TXT</button>
+        <button class="dl-btn tsv"  onclick="downloadAs('tsv')">TSV</button>
+        <button class="dl-btn sql"  onclick="downloadAs('sql')">SQL</button>
+      </div>
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('generated')"   id="tab-generated">Generated Data</div>
+        <div class="tab"        onclick="switchTab('privacy')"     id="tab-privacy">Privacy Report</div>
+        <div class="tab"        onclick="switchTab('coverage')"    id="tab-coverage">Coverage Gaps</div>
+        <div class="tab"        onclick="switchTab('business')"    id="tab-business">Business Rules</div>
+        <div class="tab"        onclick="switchTab('full')"        id="tab-full">Full Response</div>
+      </div>
+
+      <!-- Tab: Generated Data -->
+      <div id="pane-generated">
+        <!-- Rich structured view (registration/eventhub domain) -->
+        <div id="richView" style="display:none"></div>
+        <!-- Raw JSON fallback (all other domains) -->
+        <div id="rawView">
+          <div class="code-wrap">
+            <button class="copy-btn" onclick="copyCode('genCode')">Copy</button>
+            <pre id="genCode"></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Privacy Report -->
+      <div id="pane-privacy" style="display:none">
+        <div id="privacyContent"></div>
+      </div>
+
+      <!-- Tab: Coverage Gaps -->
+      <div id="pane-coverage" style="display:none">
+        <div id="coverageContent"></div>
+      </div>
+
+      <!-- Tab: Business Rules -->
+      <div id="pane-business" style="display:none">
+        <div class="code-wrap">
+          <button class="copy-btn" onclick="copyCode('bizCode')">Copy</button>
+          <pre id="bizCode"></pre>
+        </div>
+      </div>
+
+      <!-- Tab: Full Response -->
+      <div id="pane-full" style="display:none">
+        <div class="code-wrap">
+          <button class="copy-btn" onclick="copyCode('fullCode')">Copy</button>
+          <pre id="fullCode"></pre>
+        </div>
+      </div>
+
+    </div><!-- /resultsArea -->
+  </main>
+</div>
+</div><!-- /shell -->
+
+<script>
+// ── Agent metadata (mirrors /api/agents) ────────────────────────────────────
+const AGENTS = [
+  { id:1,  name:'Schema Analyzer',          stage:'Stage 1',   role:'Parse & normalize schemas' },
+  { id:2,  name:'UI Data Generator',        stage:'Stage 3',   role:'Records, edge cases, security' },
+  { id:3,  name:'API Data Generator',       stage:'Stage 3',   role:'CRUD, auth, contract tests' },
+  { id:4,  name:'ETL & DB Generator',       stage:'Stage 3',   role:'Source/target, SQL INSERTs' },
+  { id:5,  name:'Data Validator',           stage:'Stage 4',   role:'Quality score 0–100' },
+  { id:6,  name:'Requirement Agent',        stage:'Stage 0',   role:'User stories → entities' },
+  { id:7,  name:'Business Rules Agent',     stage:'Stage 1.5', role:'Validation rules, scenarios' },
+  { id:8,  name:'Data Profiling Agent',     stage:'Stage 0',   role:'Stats, nulls, outliers' },
+  { id:9,  name:'Privacy & Compliance',     stage:'Stage 1.5', role:'PII/PHI, GDPR/HIPAA/PCI' },
+  { id:10, name:'Coverage Optimizer',       stage:'Stage 4',   role:'Gap analysis, recommendations' },
+  { id:11, name:'Integration Test Data',    stage:'Stage 3',   role:'E2E workflows, Kafka, sagas' },
+];
+
+// ── State ────────────────────────────────────────────────────────────────────
+let lastResult   = null;   // full API response
+let lastRunId    = null;
+let activeAgents = new Set();
+let activeTab    = 'generated';
+
+// ── Build agent grid ─────────────────────────────────────────────────────────
+(function buildAgentGrid() {
+  const grid = document.getElementById('agentGrid');
+  AGENTS.forEach(a => {
+    const card = document.createElement('div');
+    card.className = 'agent-card';
+    card.id = `agent-card-${a.id}`;
+    card.innerHTML = `
+      <div class="num" id="agent-num-${a.id}">${a.id}</div>
+      <div class="aname">${a.name}</div>
+      <div class="astage">${a.stage}</div>
+      <div class="role">${a.role}</div>`;
+    grid.appendChild(card);
+  });
+})();
+
+// ── Regulation pill toggles ──────────────────────────────────────────────────
+document.querySelectorAll('.reg-pill').forEach(pill => {
+  pill.addEventListener('click', () => pill.classList.toggle('selected'));
+});
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function switchTab(name) {
+  activeTab = name;
+  ['generated','privacy','coverage','business','full'].forEach(t => {
+    document.getElementById(`tab-${t}`).classList.toggle('active', t === name);
+    document.getElementById(`pane-${t}`).style.display = t === name ? '' : 'none';
+  });
+}
+
+// ── Generate ──────────────────────────────────────────────────────────────────
+async function runGenerate() {
+  const btn = document.getElementById('btnGenerate');
+  btn.disabled = true;
+  btn.textContent = '⏳ Running…';
+  resetAgentCards();
+  showProgress(true, 'Starting pipeline…', 5);
+  hideError();
+  document.getElementById('emptyState').style.display  = 'none';
+  document.getElementById('resultsArea').style.display = '';
+
+  // collect regulations
+  const regs = [];
+  document.querySelectorAll('.reg-pill.selected input').forEach(i => regs.push(i.value));
+
+  let selectedDomain = document.getElementById('selDomain').value;
+  const reqText = document.getElementById('txtReqs').value.trim();
+
+  // Auto-detect registration/EventHub intent from requirements text even when
+  // the user left the domain as "Generic".
+  if (selectedDomain === 'generic' && reqText) {
+    if (/\b(log[\s-]?in|sign[\s-]?in|QA-AUTH-002|remember[\s-]?me|account[\s-]?lock|session[\s-]?expire)\b/i.test(reqText)) {
+      selectedDomain = 'eventhub_login';
+    } else if (/eventhub|create[\s-]?account|confirm[\s-]?password|registration|sign[\s-]?up/i.test(reqText)) {
+      selectedDomain = 'eventhub';
+    }
+  }
+
+  const payload = {
+    testType:           document.getElementById('selTestType').value,
+    domain:             selectedDomain,
+    recordCount:        parseInt(document.getElementById('numRecords').value, 10) || 10,
+    outputFormat:       'json',
+    includeEdgeCases:   document.getElementById('chkEdge').checked,
+    includeNegativeData:document.getElementById('chkNeg').checked,
+  };
+  if (regs.length)  payload.regulations  = regs;
+  if (reqText)      payload.requirements = reqText;
+
+  // Animate progress through stages
+  const stages = [
+    [10, 'Stage 0: Pre-processing…'],
+    [25, 'Stage 1: Schema analysis…'],
+    [40, 'Stage 1.5: Privacy & rules…'],
+    [65, 'Stage 3: Generating data (4 agents parallel)…'],
+    [85, 'Stage 4: Validating & optimising coverage…'],
+  ];
+  let si = 0;
+  const ticker = setInterval(() => {
+    if (si < stages.length) {
+      showProgress(true, stages[si][1], stages[si][0]);
+      si++;
+    }
+  }, 300);
+
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    clearInterval(ticker);
+
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || data.details?.[0]?.message || 'Generation failed');
+
+    showProgress(true, 'Complete ✓', 100);
+    setTimeout(() => showProgress(false), 700);
+
+    lastResult = data;
+    lastRunId  = data.runId;
+    renderResults(data);
+  } catch (err) {
+    clearInterval(ticker);
+    showProgress(false);
+    showError(err.message);
+  } finally {
+    btn.disabled  = false;
+    btn.textContent = '⚡ Generate Test Data';
+  }
+}
+
+// ── Render results ────────────────────────────────────────────────────────────
+function renderResults(data) {
+  const s = data.summary || {};
+
+  // Scores
+  setText('scoreVal',    s.validationScore != null ? s.validationScore : '–');
+  setText('coverageVal', s.coverageScore    != null ? s.coverageScore   : '–');
+  setText('piiVal',      s.piiFieldsDetected != null ? s.piiFieldsDetected : '–');
+  setText('agentsVal',   s.agentCount != null ? s.agentCount : '–');
+  setText('durationVal', s.durationMs  != null ? s.durationMs  : '–');
+
+  // Score colours
+  colorScore('scoreVal',    s.validationScore, 80, 60);
+  colorScore('coverageVal', s.coverageScore,   80, 60);
+
+  // Agent cards highlight
+  activeAgents = new Set(s.agentsExecuted || []);
+  AGENTS.forEach(a => {
+    const num = document.getElementById(`agent-num-${a.id}`);
+    const ran = [...activeAgents].some(n => n.toLowerCase().includes(`agent${a.id}_`) ||
+                                           n.toLowerCase().includes(`agent${a.id} `));
+    num.classList.toggle('ran', ran);
+  });
+
+  // Generated data tab – rich views for registration domain, raw JSON for everything else
+  const gd       = data.generatedData || {};
+  const domain   = data.request?.domain || '';
+  const testType = data.request?.testType || '';
+  const uiData   = gd.ui  || {};
+  const apiData  = gd.api || {};
+
+  const isRegUI   = ['eventhub', 'registration'].includes(domain) &&
+                    (uiData.records || uiData.negativeData || uiData.edgeCases);
+  const isRegAPI  = ['eventhub', 'registration'].includes(domain) &&
+                    (apiData.scenarios || apiData.negativeScenarios);
+  const isLoginUI  = ['eventhub_login', 'login'].includes(domain) &&
+                    (uiData.records || uiData.negativeData || uiData.edgeCases);
+  const isLoginAPI = ['eventhub_login', 'login'].includes(domain) &&
+                    (apiData.scenarios || apiData.negativeScenarios);
+
+  const useRich = isRegUI || isRegAPI || isLoginUI || isLoginAPI;
+  document.getElementById('richView').style.display = useRich ? '' : 'none';
+  document.getElementById('rawView').style.display  = useRich ? 'none' : '';
+
+  if (isLoginAPI) {
+    renderLoginApiView(apiData);
+  } else if (isLoginUI) {
+    renderLoginView(uiData);
+  } else if (isRegAPI) {
+    renderRegistrationApiView(apiData);
+  } else if (isRegUI) {
+    renderRegistrationView(uiData);
+  } else {
+    document.getElementById('genCode').textContent = JSON.stringify(gd, null, 2);
+  }
+
+  // Privacy tab
+  renderPrivacy(data.privacyReport);
+
+  // Coverage tab
+  renderCoverage(data.coverageReport);
+
+  // Business rules tab
+  document.getElementById('bizCode').textContent = JSON.stringify(data.businessRules || {}, null, 2);
+
+  // Full tab
+  document.getElementById('fullCode').textContent = JSON.stringify(data, null, 2);
+
+  // Switch to generated tab
+  switchTab('generated');
+}
+
+
+// ── Registration rich-view renderer ──────────────────────────────────────────
+function renderRegistrationView(uiData) {
+  const el = document.getElementById('richView');
+  const records       = uiData.records       || [];
+  const negativeData  = uiData.negativeData  || [];
+  const edgeCases     = uiData.edgeCases     || [];
+  const boundaryValues= uiData.boundaryValues|| [];
+
+  let html = '';
+
+  // ── Summary strip ──────────────────────────────────────────────────────────
+  const total = records.length + negativeData.length + edgeCases.length + boundaryValues.length;
+  html += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+    <div class="td-badge pass" style="font-size:13px;padding:5px 12px">
+      ✅ Happy Path <strong>${records.length}</strong>
+    </div>
+    <div class="td-badge fail" style="font-size:13px;padding:5px 12px">
+      ❌ Negative <strong>${negativeData.length}</strong>
+    </div>
+    <div class="td-badge edge" style="font-size:13px;padding:5px 12px">
+      🔷 Edge Cases <strong>${edgeCases.length}</strong>
+    </div>
+    <div class="td-badge bv" style="font-size:13px;padding:5px 12px">
+      🔬 Boundary Values <strong>${boundaryValues.length}</strong>
+    </div>
+    <div class="td-badge count" style="font-size:13px;padding:5px 12px">
+      Total <strong>${total}</strong> scenarios
+    </div>
+  </div>`;
+
+  // ── Section builder ────────────────────────────────────────────────────────
+  function mkSection(id, title, badge, badgeCls, rows, columns) {
+    if (!rows.length) return '';
+    const hdrId = 'hdr_' + id;
+    const bodyId = 'body_' + id;
+    const hdrs = columns.map(c => `<th>${esc(c.label)}</th>`).join('');
+    const trs  = rows.map(r => {
+      const tds = columns.map(c => {
+        let v = r[c.key];
+        if (v === undefined || v === null) v = '';
+        const display = String(v);
+        let cls = c.cls || '';
+        // colour-code the status cell
+        if (c.key === 'expectedStatus') {
+          if (display === 'success')          cls = 'tag-pass';
+          else if (display === 'validation_error' || display === 'duplicate_error') cls = 'tag-fail';
+          else                                cls = 'tag-edge';
+        }
+        return `<td class="${cls}">${esc(display) || '<span class="muted">—</span>'}</td>`;
+      }).join('');
+      return `<tr>${tds}</tr>`;
+    }).join('');
+
+    return `
+    <div class="td-section">
+      <div class="td-section-hdr" id="${hdrId}"
+           onclick="(function(){var b=document.getElementById('${bodyId}');var ch=document.querySelector('#${hdrId} .td-chevron');var open=b.style.display!=='none';b.style.display=open?'none':'';ch.classList.toggle('open',!open)})()">
+        <span class="td-section-title">${esc(title)} <span class="td-badge ${badgeCls}">${badge}</span>
+          <span class="td-badge count">${rows.length} records</span>
+        </span>
+        <span class="td-chevron open">▶</span>
+      </div>
+      <div class="td-section-body" id="${bodyId}">
+        <table class="td-table">
+          <thead><tr>${hdrs}</tr></thead>
+          <tbody>${trs}</tbody>
+        </table>
+      </div>
+    </div>`;
+  }
+
+  // ── Happy Path (AC1) ───────────────────────────────────────────────────────
+  html += mkSection('happy', '✅ Happy Path – Valid Registrations (AC1)', 'PASS', 'pass', records, [
+    { key: 'testCaseId',      label: 'Test Case ID', cls: 'mono' },
+    { key: 'email',           label: 'Email',        cls: 'mono' },
+    { key: 'password',        label: 'Password',     cls: 'mono' },
+    { key: 'confirmPassword', label: 'Confirm Pwd',  cls: 'mono' },
+    { key: 'expectedResult',  label: 'Expected Result' },
+    { key: 'expectedStatus',  label: 'Status' },
+  ]);
+
+  // ── Negative Data (AC2–AC4) ────────────────────────────────────────────────
+  html += mkSection('neg', '❌ Negative / Invalid Input Scenarios (AC2–AC4)', 'FAIL', 'fail', negativeData, [
+    { key: 'testCaseId',       label: 'Test Case ID', cls: 'mono' },
+    { key: 'ac',               label: 'AC' },
+    { key: 'scenario',         label: 'Scenario' },
+    { key: 'email',            label: 'Email',        cls: 'mono' },
+    { key: 'password',         label: 'Password',     cls: 'mono' },
+    { key: 'confirmPassword',  label: 'Confirm Pwd',  cls: 'mono' },
+    { key: 'validationField',  label: 'Invalid Field' },
+    { key: 'businessRule',     label: 'Business Rule' },
+    { key: 'expectedResult',   label: 'Expected Result' },
+    { key: 'expectedStatus',   label: 'Status' },
+  ]);
+
+  // ── Edge Cases ─────────────────────────────────────────────────────────────
+  html += mkSection('edge', '🔷 Edge Cases', 'EDGE', 'edge', edgeCases, [
+    { key: 'testCaseId',      label: 'Test Case ID', cls: 'mono' },
+    { key: 'ac',              label: 'AC' },
+    { key: 'scenario',        label: 'Scenario' },
+    { key: 'email',           label: 'Email',        cls: 'mono' },
+    { key: 'password',        label: 'Password',     cls: 'mono' },
+    { key: 'confirmPassword', label: 'Confirm Pwd',  cls: 'mono' },
+    { key: 'description',     label: 'Description' },
+    { key: 'expectedStatus',  label: 'Status' },
+  ]);
+
+  // ── Boundary Values ────────────────────────────────────────────────────────
+  html += mkSection('bv', '🔬 Boundary Values', 'BV', 'bv', boundaryValues, [
+    { key: 'id',               label: 'BV ID',    cls: 'mono' },
+    { key: 'field',            label: 'Field' },
+    { key: 'category',         label: 'Category' },
+    { key: 'value',            label: 'Value',    cls: 'mono' },
+    { key: 'description',      label: 'Description' },
+    { key: 'expectedBehavior', label: 'Expected Behavior' },
+  ]);
+
+  el.innerHTML = html;
+}
+
+
+
+// ── Registration API rich-view renderer ──────────────────────────────────────
+function renderRegistrationApiView(apiData) {
+  const el = document.getElementById('richView');
+
+  const scenarios       = apiData.scenarios       || [];
+  const negativeScenarios = apiData.negativeScenarios || [];
+  const boundaryCases   = apiData.boundaryCases   || [];
+  const edgeCases       = apiData.edgeCases       || [];
+  const contractTests   = apiData.contractTests   || [];
+  const authScenarios   = apiData.authScenarios   || [];
+
+  const total = scenarios.length + negativeScenarios.length + boundaryCases.length + edgeCases.length;
+
+  // ── Summary strip ──────────────────────────────────────────────────────────
+  let html = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+    <div class="td-badge pass"  style="font-size:13px;padding:5px 12px">✅ Positive (AC1) <strong>${scenarios.length}</strong></div>
+    <div class="td-badge fail"  style="font-size:13px;padding:5px 12px">❌ Negative (AC2–AC10) <strong>${negativeScenarios.length}</strong></div>
+    <div class="td-badge bv"    style="font-size:13px;padding:5px 12px">🔬 Boundary <strong>${boundaryCases.length}</strong></div>
+    <div class="td-badge edge"  style="font-size:13px;padding:5px 12px">🔷 Edge/Security <strong>${edgeCases.length}</strong></div>
+    <div class="td-badge count" style="font-size:13px;padding:5px 12px">Total <strong>${total}</strong> scenarios</div>
+  </div>`;
+
+  // ── Shared section builder ─────────────────────────────────────────────────
+  function mkApiSection(id, title, badge, badgeCls, rows, columns) {
+    if (!rows.length) return '';
+    const hdrId  = 'hdr_api_' + id;
+    const bodyId = 'body_api_' + id;
+    const hdrs = columns.map(c => `<th>${esc(c.label)}</th>`).join('');
+    const trs  = rows.map(r => {
+      const tds = columns.map(c => {
+        let v = r[c.key];
+        if (v === undefined || v === null) v = '';
+        if (typeof v === 'object') v = JSON.stringify(v);
+        const display = String(v);
+        let cls = c.cls || '';
+        if (c.key === 'expectedStatus') {
+          if (display === '201') cls = 'tag-pass';
+          else if (['400','409','415','429'].includes(display)) cls = 'tag-fail';
+          else cls = 'tag-edge';
+        }
+        if (c.key === 'type') {
+          if (display === 'positive') cls = 'tag-pass';
+          else if (display === 'negative') cls = 'tag-fail';
+          else if (display === 'boundary') cls = 'tag-edge';
+          else cls = '';
+        }
+        return `<td class="${cls}">${esc(display) || '<span class="muted">—</span>'}</td>`;
+      }).join('');
+      return `<tr>${tds}</tr>`;
+    }).join('');
+
+    return `<div class="td-section">
+      <div class="td-section-hdr" id="${hdrId}"
+           onclick="(function(){var b=document.getElementById('${bodyId}');var ch=document.querySelector('#${hdrId} .td-chevron');var open=b.style.display!=='none';b.style.display=open?'none':'';ch.classList.toggle('open',!open)})()">
+        <span class="td-section-title">${esc(title)} <span class="td-badge ${badgeCls}">${badge}</span>
+          <span class="td-badge count">${rows.length} scenarios</span>
+        </span>
+        <span class="td-chevron open">▶</span>
+      </div>
+      <div class="td-section-body" id="${bodyId}">
+        <table class="td-table">
+          <thead><tr>${hdrs}</tr></thead>
+          <tbody>${trs}</tbody>
+        </table>
+      </div>
+    </div>`;
+  }
+
+  // Shared columns for request/response scenarios
+  const SCENARIO_COLS = [
+    { key: 'scenarioId',      label: 'Scenario ID',   cls: 'mono' },
+    { key: 'ac',              label: 'AC' },
+    { key: 'type',            label: 'Type' },
+    { key: 'name',            label: 'Name' },
+    { key: 'method',          label: 'Method',        cls: 'mono' },
+    { key: 'endpoint',        label: 'Endpoint',      cls: 'mono' },
+    { key: 'requestBody',     label: 'Request Body',  cls: 'mono' },
+    { key: 'expectedStatus',  label: 'Status' },
+    { key: 'expectedResponse',label: 'Expected Response' },
+    { key: 'tags',            label: 'Tags' },
+  ];
+
+  // ── AC1 Happy-path ─────────────────────────────────────────────────────────
+  html += mkApiSection('pos', '✅ AC1 – Successful Registration (Happy Path)', 'POST 201', 'pass', scenarios, SCENARIO_COLS);
+
+  // ── AC2–AC10 Negatives ─────────────────────────────────────────────────────
+  html += mkApiSection('neg', '❌ Negative Scenarios (AC2–AC10)', 'FAIL', 'fail', negativeScenarios, SCENARIO_COLS);
+
+  // ── Boundary Cases ─────────────────────────────────────────────────────────
+  html += mkApiSection('bv', '🔬 Boundary Value Scenarios (AC2–AC3)', 'BV', 'bv', boundaryCases, SCENARIO_COLS);
+
+  // ── Edge / Security Cases ──────────────────────────────────────────────────
+  html += mkApiSection('edge', '🔷 Edge & Security Scenarios (AC7–AC9)', 'EDGE', 'edge', edgeCases, SCENARIO_COLS);
+
+  // ── Contract Tests ─────────────────────────────────────────────────────────
+  if (contractTests.length) {
+    html += `<div class="td-section">
+      <div class="td-section-hdr" id="hdr_api_ct"
+           onclick="(function(){var b=document.getElementById('body_api_ct');var ch=document.querySelector('#hdr_api_ct .td-chevron');var open=b.style.display!=='none';b.style.display=open?'none':'';ch.classList.toggle('open',!open)})()">
+        <span class="td-section-title">📋 AC8 – Response Contract Tests
+          <span class="td-badge edge">CONTRACT</span>
+          <span class="td-badge count">${contractTests.length} contracts</span>
+        </span>
+        <span class="td-chevron open">▶</span>
+      </div>
+      <div class="td-section-body" id="body_api_ct">
+        <pre style="padding:14px;font-size:12px;color:#e2e8f0;background:#1e2433;overflow-x:auto;white-space:pre-wrap">${esc(JSON.stringify(contractTests, null, 2))}</pre>
+      </div>
+    </div>`;
+  }
+
+  // ── Auth Scenarios ─────────────────────────────────────────────────────────
+  if (authScenarios.length) {
+    const authCols = [
+      { key: 'type',           label: 'Auth Type' },
+      { key: 'description',    label: 'Description' },
+      { key: 'header',         label: 'Header Value', cls: 'mono' },
+      { key: 'expectedStatus', label: 'Expected Status' },
+    ];
+    html += mkApiSection('auth', '🔑 Auth Scenarios', 'AUTH', 'edge', authScenarios, authCols);
+  }
+
+  el.innerHTML = html;
+}
+
+
+
+// ── Login UI rich-view renderer (QA-AUTH-002) ─────────────────────────────────
+function renderLoginView(uiData) {
+  const el = document.getElementById('richView');
+  const records        = uiData.records        || [];
+  const negativeData   = uiData.negativeData   || [];
+  const edgeCases      = uiData.edgeCases      || [];
+  const boundaryValues = uiData.boundaryValues  || [];
+
+  const total = records.length + negativeData.length + edgeCases.length + boundaryValues.length;
+  let html = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+    <div class="td-badge pass"  style="font-size:13px;padding:5px 12px">✅ Happy Path <strong>${records.length}</strong></div>
+    <div class="td-badge fail"  style="font-size:13px;padding:5px 12px">❌ Negative <strong>${negativeData.length}</strong></div>
+    <div class="td-badge edge"  style="font-size:13px;padding:5px 12px">🔷 Edge Cases <strong>${edgeCases.length}</strong></div>
+    <div class="td-badge bv"    style="font-size:13px;padding:5px 12px">🔬 Boundary <strong>${boundaryValues.length}</strong></div>
+    <div class="td-badge count" style="font-size:13px;padding:5px 12px">Total <strong>${total}</strong> scenarios</div>
+  </div>`;
+
+  function mkSection(id, title, badge, badgeCls, rows, columns) {
+    if (!rows.length) return '';
+    const hdrId = 'hdr_l_' + id;
+    const bodyId = 'body_l_' + id;
+    const hdrs = columns.map(c => `<th>${esc(c.label)}</th>`).join('');
+    const trs  = rows.map(r => {
+      const tds = columns.map(c => {
+        let v = r[c.key];
+        if (v === undefined || v === null) v = '';
+        const display = String(v);
+        let cls = c.cls || '';
+        if (c.key === 'expectedStatus') {
+          if (display === 'success')                cls = 'tag-pass';
+          else if (display === 'validation_error' || display === 'auth_error' || display === 'account_locked' || display === 'session_expired') cls = 'tag-fail';
+          else cls = 'tag-edge';
+        }
+        return `<td class="${cls}">${esc(display) || '<span class="muted">—</span>'}</td>`;
+      }).join('');
+      return `<tr>${tds}</tr>`;
+    }).join('');
+    return `<div class="td-section">
+      <div class="td-section-hdr" id="${hdrId}"
+           onclick="(function(){var b=document.getElementById('${bodyId}');var ch=document.querySelector('#${hdrId} .td-chevron');var open=b.style.display!=='none';b.style.display=open?'none':'';ch.classList.toggle('open',!open)})()">
+        <span class="td-section-title">${esc(title)} <span class="td-badge ${badgeCls}">${badge}</span>
+          <span class="td-badge count">${rows.length} records</span>
+        </span>
+        <span class="td-chevron open">▶</span>
+      </div>
+      <div class="td-section-body" id="${bodyId}">
+        <table class="td-table"><thead><tr>${hdrs}</tr></thead><tbody>${trs}</tbody></table>
+      </div>
+    </div>`;
+  }
+
+  const HAPPY_COLS = [
+    { key: 'testCaseId',     label: 'Test Case ID', cls: 'mono' },
+    { key: 'email',          label: 'Email',        cls: 'mono' },
+    { key: 'password',       label: 'Password',     cls: 'mono' },
+    { key: 'rememberMe',     label: 'Remember Me' },
+    { key: 'expectedResult', label: 'Expected Result' },
+    { key: 'expectedStatus', label: 'Status' },
+  ];
+
+  html += mkSection('happy', '✅ Happy Path – Valid Login (AC1)', 'PASS', 'pass', records, HAPPY_COLS);
+
+  const NEG_COLS = [
+    { key: 'testCaseId',      label: 'Test Case ID',  cls: 'mono' },
+    { key: 'ac',              label: 'AC' },
+    { key: 'scenario',        label: 'Scenario' },
+    { key: 'email',           label: 'Email',         cls: 'mono' },
+    { key: 'password',        label: 'Password',      cls: 'mono' },
+    { key: 'validationField', label: 'Failed Field' },
+    { key: 'businessRule',    label: 'Business Rule' },
+    { key: 'expectedResult',  label: 'Expected Result' },
+    { key: 'expectedStatus',  label: 'Status' },
+  ];
+
+  html += mkSection('neg', '❌ Negative Scenarios (AC2–AC6)', 'FAIL', 'fail', negativeData, NEG_COLS);
+
+  html += mkSection('edge', '🔷 Edge & Security Cases', 'EDGE', 'edge', edgeCases, [
+    { key: 'testCaseId',      label: 'Test Case ID', cls: 'mono' },
+    { key: 'ac',              label: 'AC' },
+    { key: 'scenario',        label: 'Scenario' },
+    { key: 'email',           label: 'Email',        cls: 'mono' },
+    { key: 'description',     label: 'Description' },
+    { key: 'expectedStatus',  label: 'Status' },
+  ]);
+
+  html += mkSection('bv', '🔬 Boundary Values', 'BV', 'bv', boundaryValues, [
+    { key: 'id',               label: 'BV ID',   cls: 'mono' },
+    { key: 'field',            label: 'Field' },
+    { key: 'category',         label: 'Category' },
+    { key: 'description',      label: 'Description' },
+    { key: 'value',            label: 'Value',   cls: 'mono' },
+    { key: 'expectedBehavior', label: 'Expected Behavior' },
+  ]);
+
+  el.innerHTML = html;
+}
+
+
+// ── Login API rich-view renderer (QA-AUTH-002) ────────────────────────────────
+function renderLoginApiView(apiData) {
+  const el = document.getElementById('richView');
+  const scenarios         = apiData.scenarios         || [];
+  const negativeScenarios = apiData.negativeScenarios || [];
+  const boundaryCases     = apiData.boundaryCases     || [];
+  const edgeCases         = apiData.edgeCases         || [];
+  const contractTests     = apiData.contractTests     || [];
+  const authScenarios     = apiData.authScenarios     || [];
+
+  const total = scenarios.length + negativeScenarios.length + boundaryCases.length + edgeCases.length;
+
+  let html = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+    <div class="td-badge pass"  style="font-size:13px;padding:5px 12px">✅ Positive (AC1) <strong>${scenarios.length}</strong></div>
+    <div class="td-badge fail"  style="font-size:13px;padding:5px 12px">❌ Negative (AC2–AC6) <strong>${negativeScenarios.length}</strong></div>
+    <div class="td-badge bv"    style="font-size:13px;padding:5px 12px">🔬 Boundary <strong>${boundaryCases.length}</strong></div>
+    <div class="td-badge edge"  style="font-size:13px;padding:5px 12px">🔷 Edge/Security <strong>${edgeCases.length}</strong></div>
+    <div class="td-badge count" style="font-size:13px;padding:5px 12px">Total <strong>${total}</strong> scenarios</div>
+  </div>`;
+
+  function mkApiSec(id, title, badge, badgeCls, rows, columns) {
+    if (!rows.length) return '';
+    const hdrId  = 'hdr_la_' + id;
+    const bodyId = 'body_la_' + id;
+    const hdrs = columns.map(c => `<th>${esc(c.label)}</th>`).join('');
+    const trs  = rows.map(r => {
+      const tds = columns.map(c => {
+        let v = r[c.key];
+        if (v === undefined || v === null) v = '';
+        if (typeof v === 'object') v = JSON.stringify(v);
+        const display = String(v);
+        let cls = c.cls || '';
+        if (c.key === 'expectedStatus') {
+          if (['200','201'].includes(display)) cls = 'tag-pass';
+          else if (['400','401','423','429'].includes(display)) cls = 'tag-fail';
+          else cls = 'tag-edge';
+        }
+        if (c.key === 'type') {
+          cls = display === 'positive' ? 'tag-pass' : display === 'negative' ? 'tag-fail' : display === 'boundary' ? 'tag-edge' : '';
+        }
+        return `<td class="${cls}">${esc(display) || '<span class="muted">—</span>'}</td>`;
+      }).join('');
+      return `<tr>${tds}</tr>`;
+    }).join('');
+    return `<div class="td-section">
+      <div class="td-section-hdr" id="${hdrId}"
+           onclick="(function(){var b=document.getElementById('${bodyId}');var ch=document.querySelector('#${hdrId} .td-chevron');var open=b.style.display!=='none';b.style.display=open?'none':'';ch.classList.toggle('open',!open)})()">
+        <span class="td-section-title">${esc(title)} <span class="td-badge ${badgeCls}">${badge}</span>
+          <span class="td-badge count">${rows.length} scenarios</span>
+        </span>
+        <span class="td-chevron open">▶</span>
+      </div>
+      <div class="td-section-body" id="${bodyId}">
+        <table class="td-table"><thead><tr>${hdrs}</tr></thead><tbody>${trs}</tbody></table>
+      </div>
+    </div>`;
+  }
+
+  const SCEN_COLS = [
+    { key: 'scenarioId',       label: 'Scenario ID',  cls: 'mono' },
+    { key: 'ac',               label: 'AC' },
+    { key: 'type',             label: 'Type' },
+    { key: 'name',             label: 'Name' },
+    { key: 'method',           label: 'Method',       cls: 'mono' },
+    { key: 'endpoint',         label: 'Endpoint',     cls: 'mono' },
+    { key: 'requestBody',      label: 'Request Body', cls: 'mono' },
+    { key: 'expectedStatus',   label: 'Status' },
+    { key: 'expectedResponse', label: 'Expected Response' },
+    { key: 'tags',             label: 'Tags' },
+  ];
+
+  html += mkApiSec('pos',  '✅ AC1 – Successful Login (Happy Path)', 'POST 200', 'pass', scenarios, SCEN_COLS);
+  html += mkApiSec('neg',  '❌ Negative Scenarios (AC2–AC5, Security)', 'FAIL', 'fail', negativeScenarios, SCEN_COLS);
+  html += mkApiSec('bv',   '🔬 Boundary Value Scenarios (AC4–AC5)', 'BV', 'bv', boundaryCases, SCEN_COLS);
+  html += mkApiSec('edge', '🔷 Edge & Session Scenarios (AC4–AC6)', 'EDGE', 'edge', edgeCases, SCEN_COLS);
+
+  if (contractTests.length) {
+    html += `<div class="td-section">
+      <div class="td-section-hdr" id="hdr_la_ct"
+           onclick="(function(){var b=document.getElementById('body_la_ct');var ch=document.querySelector('#hdr_la_ct .td-chevron');var open=b.style.display!=='none';b.style.display=open?'none':'';ch.classList.toggle('open',!open)})()">
+        <span class="td-section-title">📋 Response Contract Tests
+          <span class="td-badge edge">CONTRACT</span>
+          <span class="td-badge count">${contractTests.length} contracts</span>
+        </span>
+        <span class="td-chevron open">▶</span>
+      </div>
+      <div class="td-section-body" id="body_la_ct">
+        <pre style="padding:14px;font-size:12px;color:#e2e8f0;background:#1e2433;overflow-x:auto;white-space:pre-wrap">${esc(JSON.stringify(contractTests, null, 2))}</pre>
+      </div>
+    </div>`;
+  }
+
+  if (authScenarios.length) {
+    html += mkApiSec('auth', '🔑 Auth Scenarios', 'AUTH', 'edge', authScenarios, [
+      { key: 'type',          label: 'Auth Type' },
+      { key: 'description',   label: 'Description' },
+      { key: 'header',        label: 'Header Value', cls: 'mono' },
+      { key: 'expectedStatus',label: 'Expected Status' },
+    ]);
+  }
+
+  el.innerHTML = html;
+}
+
+
+
+// ── Privacy renderer ──────────────────────────────────────────────────────────
+function renderPrivacy(report) {
+  const el = document.getElementById('privacyContent');
+  if (!report || Object.keys(report).length === 0) {
+    el.innerHTML = '<div class="alert info">No privacy report available. Add regulations to trigger Agent 9.</div>';
+    return;
+  }
+  const fields = report.piiFields || [];
+  const comp   = report.complianceReport || {};
+
+  let html = '';
+
+  // Compliance summary
+  if (Object.keys(comp).length) {
+    html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">';
+    for (const [reg, r] of Object.entries(comp)) {
+      const ok = r.compliant !== false;
+      html += `<div style="background:${ok?'#f0fdf4':'#fef2f2'};border:1px solid ${ok?'#bbf7d0':'#fecaca'};
+                border-radius:6px;padding:8px 14px;font-size:13px;">
+                <strong>${reg}</strong>: ${ok?'✅ Compliant':'❌ Non-Compliant'}
+                ${!ok && r.violations?.length ? `<br><span style="font-size:11px;color:#dc2626">${r.violations.join(', ')}</span>` : ''}
+               </div>`;
+    }
+    html += '</div>';
+  }
+
+  if (fields.length) {
+    html += `<div style="overflow-x:auto"><table class="pii-table">
+      <thead><tr><th>Table</th><th>Field</th><th>Category</th><th>Risk</th><th>Masking</th></tr></thead><tbody>`;
+    fields.forEach(f => {
+      const risk = f.riskLevel || 'LOW';
+      html += `<tr>
+        <td>${esc(f.table||'–')}</td>
+        <td><code>${esc(f.field||f.column||'–')}</code></td>
+        <td>${esc(f.category||'–')}</td>
+        <td><span class="risk-badge risk-${risk}">${risk}</span></td>
+        <td>${esc(f.maskingStrategy||'–')}</td></tr>`;
+    });
+    html += '</tbody></table></div>';
+  } else {
+    html += '<div class="alert info">No PII fields detected in the generated dataset.</div>';
+  }
+
+  el.innerHTML = html;
+}
+
+// ── Coverage renderer ─────────────────────────────────────────────────────────
+function renderCoverage(report) {
+  const el = document.getElementById('coverageContent');
+  if (!report || Object.keys(report).length === 0) {
+    el.innerHTML = '<div class="alert info">No coverage report available.</div>';
+    return;
+  }
+  const gaps    = report.gaps || [];
+  const extras  = report.additionalScenarios || [];
+  const matrix  = report.coverageMatrix || {};
+
+  let html = '';
+
+  // Score bar
+  const score = report.coverageScore || 0;
+  const barColor = score >= 80 ? '#22c55e' : score >= 60 ? '#f59e0b' : '#ef4444';
+  html += `<div style="background:#fff;border:1px solid #e5e7eb;border-radius:7px;padding:14px 16px;margin-bottom:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-weight:700;font-size:14px">Coverage Score</span>
+      <span style="font-size:20px;font-weight:700;color:${barColor}">${score}/100</span>
+    </div>
+    <div style="background:#e5e7eb;border-radius:4px;height:8px">
+      <div style="background:${barColor};width:${score}%;height:8px;border-radius:4px;transition:width .4s"></div>
+    </div>
+  </div>`;
+
+  if (gaps.length) {
+    html += `<div style="font-size:12px;font-weight:700;color:#57606a;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">
+               ${gaps.length} Coverage Gap${gaps.length>1?'s':''} Identified</div>
+             <ul class="gap-list">`;
+    gaps.forEach(g => {
+      html += `<li class="gap-item">
+        <div class="gap-title">${esc(g.type||g.scenario||g)}</div>
+        <div class="gap-rec">${esc(g.recommendation||g.description||'')}</div>
+      </li>`;
+    });
+    html += '</ul>';
+  }
+
+  if (extras.length) {
+    html += `<div style="margin-top:12px;font-size:12px;font-weight:700;color:#57606a;text-transform:uppercase;
+                         letter-spacing:.05em;margin-bottom:8px">
+               ${extras.length} Recommended Additional Scenario${extras.length>1?'s':''}</div>`;
+    extras.slice(0, 6).forEach(s => {
+      html += `<div style="background:#fff;border:1px solid #e5e7eb;border-left:3px solid #3b82d4;
+                           border-radius:5px;padding:7px 12px;margin-bottom:6px;font-size:13px;">
+                 ${esc(typeof s === 'string' ? s : s.scenario || JSON.stringify(s))}
+               </div>`;
+    });
+  }
+
+  if (!gaps.length && !extras.length) {
+    html += '<div class="alert info" style="color:#166534;background:#f0fdf4;border-color:#bbf7d0">✅ Full coverage – no gaps detected!</div>';
+  }
+
+  el.innerHTML = html;
+}
+
+// ── Download ──────────────────────────────────────────────────────────────────
+async function downloadAs(fmt) {
+  if (!lastResult) return;
+
+  // For txt we produce a human-readable summary
+  if (fmt === 'txt') {
+    const lines = [];
+    const domTxt = lastResult.request?.domain || '';
+    lines.push(`TestDataGen AI – Generated Test Data`);
+    lines.push(`Run ID   : ${lastResult.runId}`);
+    lines.push(`Domain   : ${domTxt}`);
+    lines.push(`TestType : ${lastResult.request?.testType}`);
+    lines.push(`Timestamp: ${lastResult.timestamp}`);
+    lines.push('');
+    lines.push('=== SUMMARY ===');
+    const s = lastResult.summary || {};
+    lines.push(`Agents Executed  : ${(s.agentsExecuted||[]).join(', ')}`);
+    lines.push(`Quality Score    : ${s.validationScore}`);
+    lines.push(`Coverage Score   : ${s.coverageScore}`);
+    lines.push(`PII Fields       : ${s.piiFieldsDetected}`);
+    lines.push(`Duration         : ${s.durationMs}ms`);
+    lines.push('');
+
+    // Registration domain: emit each section as a readable table
+    if (['eventhub','registration'].includes(domTxt) && lastResult.generatedData?.ui) {
+      const ui = lastResult.generatedData.ui;
+      const SECTIONS = [
+        { prop: 'records',        label: 'HAPPY PATH – Valid Registrations (AC1)' },
+        { prop: 'negativeData',   label: 'NEGATIVE / INVALID INPUT SCENARIOS (AC2–AC4)' },
+        { prop: 'edgeCases',      label: 'EDGE CASES' },
+        { prop: 'boundaryValues', label: 'BOUNDARY VALUES' },
+      ];
+      for (const { prop, label } of SECTIONS) {
+        const recs = ui[prop];
+        if (!Array.isArray(recs) || !recs.length) continue;
+        lines.push(`=== ${label} (${recs.length} records) ===`);
+        // Header row
+        const keys = Object.keys(recs[0]);
+        lines.push(keys.join('\t'));
+        // Data rows
+        for (const r of recs) {
+          lines.push(keys.map(k => r[k] === undefined || r[k] === null ? '' : String(r[k])).join('\t'));
+        }
+        lines.push('');
+      }
+    } else {
+      lines.push('=== GENERATED DATA ===');
+      lines.push(JSON.stringify(lastResult.generatedData, null, 2));
+      lines.push('');
+      lines.push('=== VALIDATION REPORT ===');
+      lines.push(JSON.stringify(lastResult.validationReport, null, 2));
+    }
+    triggerDownload(lines.join('\n'), 'text/plain', `testdata_${lastRunId}.txt`);
+    return;
+  }
+
+  // All other formats go through /api/convert
+  const data   = lastResult.generatedData || {};
+  const domain = lastResult.request?.domain || '';
+  const rows   = extractRows(data, domain);
+
+  if (fmt === 'sql') {
+    // Build INSERT-like text for SQL
+    const sqlLines = [];
+    if (['eventhub','registration'].includes(domain) && data.ui) {
+      // For registration domain: emit one INSERT block per scenario category
+      const SECTION_TABLE = {
+        records:       'ui_happy_path',
+        negativeData:  'ui_negative',
+        edgeCases:     'ui_edge_cases',
+        boundaryValues:'ui_boundary_values',
+      };
+      for (const [prop, table] of Object.entries(SECTION_TABLE)) {
+        const recs = data.ui[prop];
+        if (!Array.isArray(recs) || !recs.length) continue;
+        sqlLines.push(`-- ${table.toUpperCase().replace(/_/g,' ')}`);
+        recs.forEach(r => {
+          const cols = Object.keys(r).join(', ');
+          const vals = Object.values(r).map(v => v === null || v === undefined ? 'NULL' : `'${String(v).replace(/'/g,"''")}'`).join(', ');
+          sqlLines.push(`INSERT INTO ${table} (${cols}) VALUES (${vals});`);
+        });
+        sqlLines.push('');
+      }
+    } else {
+      Object.entries(data).forEach(([key, val]) => {
+        const recs = Array.isArray(val) ? val : (val?.records || []);
+        if (recs.length) {
+          sqlLines.push(`-- ${key.toUpperCase()} TEST DATA`);
+          recs.forEach(r => {
+            const cols = Object.keys(r).join(', ');
+            const vals = Object.values(r).map(v => v === null ? 'NULL' : `'${String(v).replace(/'/g,"''")}'`).join(', ');
+            sqlLines.push(`INSERT INTO ${key} (${cols}) VALUES (${vals});`);
+          });
+          sqlLines.push('');
+        }
+      });
+    }
+    triggerDownload(sqlLines.join('\n'), 'application/sql', `testdata_${lastRunId}.sql`);
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/convert', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data: rows, format: fmt }),
+    });
+    if (!res.ok) throw new Error(`Convert API returned ${res.status}`);
+    const blob = await res.blob();
+    const ext  = { json:'.json', csv:'.csv', tsv:'.tsv', xml:'.xml' }[fmt] || `.${fmt}`;
+    triggerBlobDownload(blob, `testdata_${lastRunId}${ext}`);
+  } catch(err) {
+    alert('Download failed: ' + err.message);
+  }
+}
+
+function extractRows(generatedData, domain) {
+  // ── EventHub / Login UI domain: merge all login scenario categories ────────
+  if (['eventhub_login','login'].includes(domain) && generatedData.ui && generatedData.ui.records) {
+    const ui = generatedData.ui;
+    const combined = [];
+    const LABELS = {
+      records:        'AC1 – Happy Path',
+      negativeData:   'AC2-AC6 – Negative',
+      edgeCases:      'Edge / Security',
+      boundaryValues: 'Boundary Values',
+    };
+    for (const [prop, label] of Object.entries(LABELS)) {
+      const rows = ui[prop];
+      if (!Array.isArray(rows) || !rows.length) continue;
+      for (const row of rows) combined.push({ TEST_CATEGORY: label, ...row });
+    }
+    if (combined.length) return combined;
+  }
+
+  // ── EventHub / Login API domain: merge all login API scenario categories ──
+  if (['eventhub_login','login'].includes(domain) && generatedData.api && generatedData.api.scenarios) {
+    const api = generatedData.api;
+    const combined = [];
+    const LABELS = {
+      scenarios:          'AC1 – Positive',
+      negativeScenarios:  'AC2-AC6 – Negative',
+      boundaryCases:      'Boundary Values',
+      edgeCases:          'Edge / Security',
+    };
+    for (const [prop, label] of Object.entries(LABELS)) {
+      const rows = api[prop];
+      if (!Array.isArray(rows) || !rows.length) continue;
+      for (const row of rows) combined.push({ TEST_CATEGORY: label, ...row });
+    }
+    if (combined.length) return combined;
+  }
+
+  // ── EventHub / Registration UI domain: merge all UI scenario categories ───
+  if (['eventhub','registration'].includes(domain) && generatedData.ui && generatedData.ui.records) {
+    const ui = generatedData.ui;
+    const combined = [];
+    const SECTION_LABELS = {
+      records:        'AC1 – Happy Path',
+      negativeData:   'AC2-AC4 – Negative',
+      edgeCases:      'Edge Cases',
+      boundaryValues: 'Boundary Values',
+    };
+    for (const [prop, label] of Object.entries(SECTION_LABELS)) {
+      const rows = ui[prop];
+      if (!Array.isArray(rows) || !rows.length) continue;
+      for (const row of rows) {
+        combined.push({ TEST_CATEGORY: label, ...row });
+      }
+    }
+    if (combined.length) return combined;
+  }
+
+  // ── EventHub / Registration API domain: merge all API scenario categories ──
+  if (['eventhub','registration'].includes(domain) && generatedData.api && generatedData.api.scenarios) {
+    const api = generatedData.api;
+    const combined = [];
+    const API_LABELS = {
+      scenarios:          'AC1 – Positive',
+      negativeScenarios:  'AC2-AC10 – Negative',
+      boundaryCases:      'Boundary Values',
+      edgeCases:          'Edge / Security',
+    };
+    for (const [prop, label] of Object.entries(API_LABELS)) {
+      const rows = api[prop];
+      if (!Array.isArray(rows) || !rows.length) continue;
+      for (const row of rows) {
+        combined.push({ TEST_CATEGORY: label, ...row });
+      }
+    }
+    if (combined.length) return combined;
+  }
+
+  // ── ETL insurance domain: build all-categories combined flat sheet ────────
+  const etl = generatedData.etl;
+  if (etl && etl.etlData?.testScenarios && Object.keys(etl.etlData.testScenarios).length) {
+    const ts = etl.etlData.testScenarios;
+    const CATEGORY_LABELS = {
+      ac1_valid_records:        'AC1 – Valid Records (Happy Path)',
+      ac1_transformed_records:  'AC1 – Expected Transformed Records',
+      ac2_missing_mandatory:    'AC2 – Missing Mandatory Fields',
+      ac3c_transformation:      'AC3c – Transformation Verification',
+      ac4a_invalid_email:       'AC4a – Invalid Email Format',
+      ac4b_invalid_phone:       'AC4b – Invalid Phone Number',
+      ac4c_invalid_state:       'AC4c – Invalid State Code',
+      ac4d_invalid_zip:         'AC4d – Invalid ZIP Code',
+      ac4e_future_dob:          'AC4e – Future Date of Birth (Rejected)',
+      ac4f_boundary_length:     'AC4f – Boundary Length (At-Limit & Over-Limit)',
+      ac4g_invalid_dob_format:  'AC4g – Invalid DOB Format',
+      ac4h_city_validation:     'AC4h – City Validation',
+      ac4i_address_validation:  'AC4i – Address Validation',
+      ac4j_alternate_phone:     'AC4j – Alternate Phone Validation',
+      ac4k_underage:            'AC4k – Underage Policy Holder',
+      ac5a_duplicate_email:     'AC5a – Duplicate Email',
+      ac5b_unicode_special:     'AC5b – Unicode / Special Characters',
+      ac5c_whitespace:          'AC5c – Whitespace Handling',
+      ac5d_duplicate_biz_key:   'AC5d – Duplicate Business Key',
+      ac3b_reconciliation:      'AC3b – Data Reconciliation',
+      etl_error_table:          'ETL Error Table',
+      // AC6 new scenario categories
+      ac6a_invalid_src_system:  'AC6a – Invalid Source System',
+      ac6b_intrafile_duplicate: 'AC6b – Intra-File Duplicate',
+      ac6c_leap_year_dob:       'AC6c – Leap Year DOB',
+      ac6d_intl_city:           'AC6d – International City Characters',
+      ac6e_whitespace_only:     'AC6e – Whitespace-Only Mandatory Field',
+      ac6f_email_edge:          'AC6f – Email Edge Cases',
+      ac6g_phone_edge:          'AC6g – Phone Edge Cases',
+      ac6h_etl_restart:         'AC6h – ETL Restart / Re-run',
+      ac6i_timestamp:           'AC6i – Timestamp Validation',
+      ac6j_audit_columns:       'AC6j – Audit Column Validation',
+      // AC7 – Reference data / lookup validation (ETL-POLICYHOLDER-002)
+      ac7a_lookup_invalid:      'AC7a – Lookup Validation (Invalid)',
+      ac7b_lookup_valid:        'AC7b – Lookup Validation (Valid)',
+    };
+    const combined = [];
+    for (const [key, rows] of Object.entries(ts)) {
+      if (!Array.isArray(rows) || rows.length === 0) continue;
+      for (const row of rows) {
+        combined.push({
+          TEST_CATEGORY: CATEGORY_LABELS[key] || key,
+          ...row,
+        });
+      }
+    }
+    if (combined.length) return combined;
+  }
+
+  // ── Generic ETL: just sourceData ─────────────────────────────────────────
+  if (etl) {
+    if (Array.isArray(etl)) return etl;
+    if (Array.isArray(etl.records)) return etl.records;
+    if (etl.etlData?.sourceData) return etl.etlData.sourceData;
+  }
+
+  // ── Other test types ──────────────────────────────────────────────────────
+  for (const key of ['ui','api','integration']) {
+    const val = generatedData[key];
+    if (!val) continue;
+    if (Array.isArray(val)) return val;
+    if (Array.isArray(val.records)) return val.records;
+    if (Array.isArray(val.scenarios)) return val.scenarios;
+    if (Array.isArray(val.workflows)) return val.workflows;
+  }
+  // Fallback
+  for (const val of Object.values(generatedData)) {
+    if (Array.isArray(val) && val.length) return val;
+    if (val && typeof val === 'object') {
+      for (const v2 of Object.values(val)) {
+        if (Array.isArray(v2) && v2.length) return v2;
+      }
+    }
+  }
+  return [generatedData];
+}
+
+function triggerDownload(text, mime, filename) {
+  const blob = new Blob([text], { type: mime });
+  triggerBlobDownload(blob, filename);
+}
+
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a   = document.createElement('a');
+  a.href  = url; a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function setText(id, v) { document.getElementById(id).textContent = v; }
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function showProgress(visible, label='', pct=0) {
+  const bar = document.getElementById('progressBar');
+  bar.style.display = visible ? '' : 'none';
+  if (visible) {
+    document.getElementById('statusLabel').textContent = label;
+    document.getElementById('progressFill').style.width = pct + '%';
+  }
+}
+function showError(msg) {
+  const el = document.getElementById('errAlert');
+  el.textContent = '⚠ ' + msg;
+  el.style.display = '';
+}
+function hideError() { document.getElementById('errAlert').style.display = 'none'; }
+
+function colorScore(id, val, hi, lo) {
+  const el = document.getElementById(id);
+  el.classList.remove('green','amber','red');
+  if (val == null) return;
+  if (val >= hi)   el.classList.add('green');
+  else if (val >= lo) el.classList.add('amber');
+  else              el.classList.add('red');
+}
+function resetAgentCards() {
+  AGENTS.forEach(a => document.getElementById(`agent-num-${a.id}`).classList.remove('ran'));
+}
+function copyCode(id) {
+  navigator.clipboard.writeText(document.getElementById(id).textContent)
+    .then(() => { const b = event.target; b.textContent='Copied!'; setTimeout(()=>b.textContent='Copy',1500); });
+}
+
+// ── Keyboard shortcut: Ctrl+Enter = generate ─────────────────────────────────
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') runGenerate();
+});
+</script>
+</body>
+</html>

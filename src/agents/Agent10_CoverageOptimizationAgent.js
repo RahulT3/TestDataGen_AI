@@ -86,16 +86,37 @@ class Agent10_CoverageOptimizationAgent {
     const uiRecords = generatedData?.ui?.records?.length || 0;
 
     // API data
-    const apiScenarios = generatedData?.api?.scenarios?.length || 0;
-    const apiNegative = generatedData?.api?.negativeScenarios?.length || 0;
+    const apiScenarios  = generatedData?.api?.scenarios?.length || 0;
+    const apiNegative   = generatedData?.api?.negativeScenarios?.length || 0;
+    const apiBoundary   = generatedData?.api?.boundaryCases?.length || 0;
+    const apiEdge       = generatedData?.api?.edgeCases?.length || 0;
 
-    // ETL data
-    const etlSource = generatedData?.etl?.etlData?.sourceData?.length || 0;
+    // ETL data – count each scenario category
+    const etlData = generatedData?.etl?.etlData || {};
+    const etlSource       = etlData.sourceData?.length || 0;
+    const etlRejected     = etlData.rejectedRecords?.length || 0;
+    const etlErrorTable   = etlData.etlErrorTable?.length || 0;
+    const etlTransformed  = etlData.transformedData?.length || 0;
+    // Count all named testScenario arrays (boundary, format-validation, etc.)
+    let etlBoundary = 0;
+    let etlNegative = 0;
+    const testScenarios = etlData.testScenarios || {};
+    for (const [key, arr] of Object.entries(testScenarios)) {
+      if (!Array.isArray(arr)) continue;
+      // Skip purely positive / reconciliation / meta arrays
+      if (/ac1_valid|ac1_transformed|ac3b_reconciliation|etl_error_table|ac3c_transformation|ac6j_audit|ac6d_intl_city|ac7b_lookup_valid/i.test(key)) continue;
+      // Boundary categories: boundary length values, age checks, leap-year edge, phone-edge, email-edge, audit columns
+      if (/boundary|length|age|limit|leap|edge|timestamp|audit/i.test(key)) {
+        etlBoundary += arr.length;
+      } else {
+        etlNegative += arr.length;
+      }
+    }
 
-    typeCounts.positive = uiRecords + apiScenarios + etlSource;
-    typeCounts.negative = negativeDataCount + apiNegative;
-    typeCounts.boundary = generatedData?.ui?.boundaryValues?.length || 0;
-    typeCounts.edge = edgeCasesCount;
+    typeCounts.positive  = uiRecords + apiScenarios + etlSource + etlTransformed;
+    typeCounts.negative  = negativeDataCount + apiNegative + etlRejected + etlNegative + etlErrorTable;
+    typeCounts.boundary  = (generatedData?.ui?.boundaryValues?.length || 0) + apiBoundary + etlBoundary;
+    typeCounts.edge      = edgeCasesCount + apiEdge;
 
     const coverage = {};
     for (const type of Object.keys(typeCounts)) {

@@ -71,28 +71,28 @@ function toJSON(data) {
   return JSON.stringify(data, null, 2);
 }
 
-/** CSV – RFC 4180 with header row. */
+/** CSV – RFC 4180 with header row. Prefixed with UTF-8 BOM so Excel auto-detects encoding. */
 function toCSV(data) {
   const rows = flattenRows(data);
-  if (rows.length === 0) return '';
+  if (rows.length === 0) return '\uFEFF';
   const headers = allHeaders(rows);
   const lines = [headers.map(h => escapeDelimited(h, ',')).join(',')];
   for (const row of rows) {
     lines.push(headers.map(h => escapeDelimited(row[h], ',')).join(','));
   }
-  return lines.join('\r\n');
+  return '\uFEFF' + lines.join('\r\n');
 }
 
-/** TSV – Tab-Separated Values with header row. */
+/** TSV – Tab-Separated Values with header row. Prefixed with UTF-8 BOM so Excel auto-detects encoding. */
 function toTSV(data) {
   const rows = flattenRows(data);
-  if (rows.length === 0) return '';
+  if (rows.length === 0) return '\uFEFF';
   const headers = allHeaders(rows);
   const lines = [headers.map(h => escapeDelimited(h, '\t')).join('\t')];
   for (const row of rows) {
     lines.push(headers.map(h => escapeDelimited(row[h], '\t')).join('\t'));
   }
-  return lines.join('\r\n');
+  return '\uFEFF' + lines.join('\r\n');
 }
 
 /** SQL – pass-through string or fallback JSON serialisation. */

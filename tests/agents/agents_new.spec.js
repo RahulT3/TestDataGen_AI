@@ -1,5 +1,6 @@
 'use strict';
 
+const Agent3_APIDataGenerator = require('../../src/agents/Agent3_APIDataGenerator');
 const Agent6_RequirementUnderstandingAgent = require('../../src/agents/Agent6_RequirementUnderstandingAgent');
 const Agent7_BusinessRuleAnalysisAgent = require('../../src/agents/Agent7_BusinessRuleAnalysisAgent');
 const Agent8_DataProfilingAgent = require('../../src/agents/Agent8_DataProfilingAgent');
@@ -385,3 +386,178 @@ describe('Agent11_IntegrationTestDataAgent', () => {
     }
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Agent 3 – Registration API: data consistency (password === confirmPassword
+//   for all 201-expected scenarios; no cross-rule contamination)
+// ─────────────────────────────────────────────────────────────────────────────
+describe('Agent3_APIDataGenerator – Registration data consistency (QA-AUTH-001)', () => {
+  let agent;
+  beforeEach(() => { agent = new Agent3_APIDataGenerator(mockProvider); });
+
+  const baseInput = (count = 5) => ({
+    normalizedSchema: {},
+    recordCount: count,
+    domain: 'eventhub',
+    constraints: {},
+  });
+
+  // ── Issue #1 fix: AC5 duplicate-email password must match ──────────────────
+  test('AC5 duplicate-email scenario has matching password and confirmPassword', async () => {
+    const result = await agent.generate(baseInput());
+    const ac5 = result.negativeScenarios.find(s => s.scenarioId === 'API_NEG_012');
+    expect(ac5).toBeDefined();
+    expect(ac5.requestBody.password).toBe(ac5.requestBody.confirmPassword);
+    expect(ac5.expectedStatus).toBe(409);
+  });
+
+  // ── Issue #2 fix: all 201-expected records have matching passwords ──────────
+  test('all AC1 happy-path scenarios have password === confirmPassword', async () => {
+    const result = await agent.generate(baseInput(10));
+    for (const s of result.scenarios) {
+      expect(s.expectedStatus).toBe(201);
+      expect(s.requestBody.password).toBe(s.requestBody.confirmPassword);
+    }
+  });
+
+  test('all 201-expected boundary cases have password === confirmPassword', async () => {
+    const result = await agent.generate(baseInput());
+    const passing = result.boundaryCases.filter(s => s.expectedStatus === 201);
+    for (const s of passing) {
+      expect(s.requestBody.password).toBe(s.requestBody.confirmPassword);
+    }
+  });
+
+  test('all 201-expected edge cases have password === confirmPassword', async () => {
+    const result = await agent.generate(baseInput());
+    const passing = result.edgeCases.filter(
+      s => s.expectedStatus === 201 && s.requestBody && s.requestBody.password !== undefined
+    );
+    expect(passing.length).toBeGreaterThan(0);
+    for (const s of passing) {
+      expect(s.requestBody.password).toBe(s.requestBody.confirmPassword);
+    }
+  });
+
+  // ── Issue #3 fix: AC10 rate-limit scenario must have valid payload ──────────
+  test('AC10 rate-limit scenario has matching passwords (valid payload)', async () => {
+    const result = await agent.generate(baseInput());
+    const ac10 = result.negativeScenarios.find(s => s.scenarioId === 'API_NEG_019');
+    expect(ac10).toBeDefined();
+    expect(ac10.expectedStatus).toBe(429);
+    if (ac10.requestBody) {
+      expect(ac10.requestBody.password).toBe(ac10.requestBody.confirmPassword);
+    }
+  });
+
+  // ── Issue #4 fix: boundary email scenarios have metadata.emailLength ────────
+  test('BV_003 has metadata.emailLength === 254', async () => {
+    const result = await agent.generate(baseInput());
+    const bv3 = result.boundaryCases.find(s => s.scenarioId === 'API_BV_003');
+    expect(bv3).toBeDefined();
+    expect(bv3.metadata).toBeDefined();
+    expect(bv3.metadata.emailLength).toBe(254);
+    expect(bv3.requestBody.email.length).toBe(254);
+  });
+
+  test('BV_004 has metadata.emailLength === 255', async () => {
+    const result = await agent.generate(baseInput());
+    const bv4 = result.boundaryCases.find(s => s.scenarioId === 'API_BV_004');
+    expect(bv4).toBeDefined();
+    expect(bv4.metadata).toBeDefined();
+    expect(bv4.metadata.emailLength).toBe(255);
+    expect(bv4.requestBody.email.length).toBe(255);
+  });
+
+  // ── Issue #5 fix: AC2 positive RFC-valid email variants present ─────────────
+  test('includes AC2-POS-001 plus-tag email scenario', async () => {
+    const result = await agent.generate(baseInput());
+    const ec = result.edgeCases.find(s => s.scenarioId === 'API_EC_P01');
+    expect(ec).toBeDefined();
+    expect(ec.requestBody.email).toBe('user+tag@gmail.com');
+    expect(ec.expectedStatus).toBe(201);
+    expect(ec.requestBody.password).toBe(ec.requestBody.confirmPassword);
+  });
+
+  test('includes AC2-POS-002 subdomain email scenario', async () => {
+    const result = await agent.generate(baseInput());
+    const ec = result.edgeCases.find(s => s.scenarioId === 'API_EC_P02');
+    expect(ec).toBeDefined();
+    expect(ec.requestBody.email).toBe('user@mail.company.com');
+    expect(ec.expectedStatus).toBe(201);
+  });
+
+  test('includes AC2-POS-003 uppercase email scenario', async () => {
+    const result = await agent.generate(baseInput());
+    const ec = result.edgeCases.find(s => s.scenarioId === 'API_EC_P03');
+    expect(ec).toBeDefined();
+    expect(ec.requestBody.email).toBe('User.Name@Domain.COM');
+  });
+
+  test('includes AC2-POS-004 underscore local part scenario', async () => {
+    const result = await agent.generate(baseInput());
+    const ec = result.edgeCases.find(s => s.scenarioId === 'API_EC_P04');
+    expect(ec).toBeDefined();
+    expect(ec.requestBody.email).toBe('user_name@test.com');
+  });
+
+  // ── Enterprise additions: auth, content-type, malformed JSON ───────────────
+  test('includes authorization test scenarios (API_EC_006–008)', async () => {
+    const result = await agent.generate(baseInput());
+    const authEc = result.edgeCases.filter(s => ['API_EC_006','API_EC_007','API_EC_008'].includes(s.scenarioId));
+    expect(authEc.length).toBe(3);
+    expect(authEc.some(s => s.tags.includes('auth'))).toBe(true);
+  });
+
+  test('includes content-type test scenarios (API_EC_009–011)', async () => {
+    const result = await agent.generate(baseInput());
+    const ctEc = result.edgeCases.filter(s => ['API_EC_009','API_EC_010','API_EC_011'].includes(s.scenarioId));
+    expect(ctEc.length).toBe(3);
+    expect(ctEc.every(s => s.expectedStatus === 415)).toBe(true);
+  });
+
+  test('includes malformed JSON scenario (API_NEG_020)', async () => {
+    const result = await agent.generate(baseInput());
+    const malformed = result.negativeScenarios.find(s => s.scenarioId === 'API_NEG_020');
+    expect(malformed).toBeDefined();
+    expect(malformed.rawBody).toBeDefined();
+    expect(malformed.expectedStatus).toBe(400);
+  });
+
+  // ── Contract tests enriched with violations ─────────────────────────────────
+  test('contractTests include 415 response contract', async () => {
+    const result = await agent.generate(baseInput());
+    const ct = result.contractTests[0];
+    expect(ct.responseContract['415']).toBeDefined();
+  });
+
+  test('contractTests 201 contract includes violations array', async () => {
+    const result = await agent.generate(baseInput());
+    const ct = result.contractTests[0];
+    const violations = ct.responseContract['201'].violations;
+    expect(Array.isArray(violations)).toBe(true);
+    expect(violations.length).toBeGreaterThanOrEqual(4);
+    expect(violations.some(v => v.case === 'missing customerId')).toBe(true);
+    expect(violations.some(v => v.case === 'customerId as number')).toBe(true);
+  });
+
+  // ── AC6: all AC2 negative scenarios have matching passwords ─────────────────
+  test('all AC2 negative scenarios use paired passwords (no cross-rule contamination)', async () => {
+    const result = await agent.generate(baseInput());
+    const ac2 = result.negativeScenarios.filter(s => s.ac === 'AC2');
+    for (const s of ac2) {
+      if (s.requestBody && s.requestBody.password !== undefined) {
+        expect(s.requestBody.password).toBe(s.requestBody.confirmPassword);
+      }
+    }
+  });
+
+  test('all AC7 security negative scenarios use paired passwords', async () => {
+    const result = await agent.generate(baseInput());
+    const ac7 = result.negativeScenarios.filter(s => s.ac === 'AC7' && s.requestBody && s.requestBody.password);
+    for (const s of ac7) {
+      expect(s.requestBody.password).toBe(s.requestBody.confirmPassword);
+    }
+  });
+});
+

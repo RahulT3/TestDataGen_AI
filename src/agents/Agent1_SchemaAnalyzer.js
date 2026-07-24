@@ -191,6 +191,103 @@ Return a JSON object with EXACTLY this structure:
       },
     };
 
+    // EventHub / Registration domain → 3-field registration form schema (QA-AUTH-001)
+    schemas.eventhub = {
+      schemaName: 'EventHubRegistration',
+      tables: [
+        {
+          name: 'registrations',
+          columns: [
+            { name: 'email',           type: 'varchar(254)', nullable: false, unique: true,  primaryKey: false },
+            { name: 'password',        type: 'varchar(255)', nullable: false, unique: false, primaryKey: false },
+            { name: 'confirmPassword', type: 'varchar(255)', nullable: false, unique: false, primaryKey: false },
+          ],
+          foreignKeys: [],
+        },
+      ],
+      suggestedDataTypes: {
+        email:           'internet.email',
+        password:        'internet.password',
+        confirmPassword: 'internet.password',
+      },
+      generationOrder: ['registrations'],
+      domain,
+      testType,
+    };
+    schemas.registration = schemas.eventhub;
+
+    // EventHub Login domain → login form schema (QA-AUTH-002)
+    schemas.eventhub_login = {
+      schemaName: 'EventHubLogin',
+      tables: [
+        {
+          name: 'login_sessions',
+          columns: [
+            { name: 'email',      type: 'varchar(254)', nullable: false, unique: false, primaryKey: false },
+            { name: 'password',   type: 'varchar(255)', nullable: false, unique: false, primaryKey: false },
+            { name: 'rememberMe', type: 'boolean',      nullable: true,  unique: false, primaryKey: false },
+            { name: 'sessionId',  type: 'varchar(36)',  nullable: true,  unique: true,  primaryKey: false },
+            { name: 'token',      type: 'varchar(512)', nullable: true,  unique: false, primaryKey: false },
+          ],
+          foreignKeys: [],
+        },
+      ],
+      suggestedDataTypes: {
+        email:     'internet.email',
+        password:  'internet.password',
+        sessionId: 'string.uuid',
+        token:     'string.alphanumeric',
+      },
+      generationOrder: ['login_sessions'],
+      domain,
+      testType,
+    };
+    schemas.login = schemas.eventhub_login;
+
+    // Insurance domain → POLICY_HOLDER table (ETL-POLICYHOLDER-001)
+    schemas.insurance = {
+      schemaName: 'InsurancePolicyHolder',
+      tables: [
+        {
+          name: 'POLICY_HOLDER',
+          columns: [
+            { name: 'Policy_Holder_ID',          type: 'integer',      nullable: false, unique: true,  primaryKey: true },
+            { name: 'Policy_Holder_First_Name',   type: 'varchar(100)', nullable: false, unique: false, mandatory: true },
+            { name: 'Policy_Holder_Middle_Name',  type: 'varchar(100)', nullable: true,  unique: false, mandatory: false },
+            { name: 'Policy_Holder_Last_Name',    type: 'varchar(100)', nullable: false, unique: false, mandatory: true },
+            { name: 'Date_Of_Birth',              type: 'date',         nullable: false, unique: false, mandatory: true,  format: 'YYYY-MM-DD' },
+            { name: 'City',                       type: 'varchar(100)', nullable: false, unique: false, mandatory: true },
+            { name: 'Address_Line_1',             type: 'varchar(255)', nullable: false, unique: false, mandatory: true },
+            { name: 'Address_Line_2',             type: 'varchar(255)', nullable: true,  unique: false, mandatory: false },
+            { name: 'State',                      type: 'varchar(50)',  nullable: false, unique: false, mandatory: true },
+            { name: 'Primary_Contact_Number',     type: 'varchar(15)',  nullable: false, unique: false, mandatory: true },
+            { name: 'Alternate_Contact_Number',   type: 'varchar(15)',  nullable: true,  unique: false, mandatory: false },
+            { name: 'Zip_Code',                   type: 'varchar(10)',  nullable: false, unique: false, mandatory: true,  pattern: '^[0-9]{5}(-[0-9]{4})?$' },
+            { name: 'Email_ID',                   type: 'varchar(254)', nullable: false, unique: true,  mandatory: true,  format: 'RFC5321' },
+          ],
+          foreignKeys: [],
+          mandatoryFields: [
+            'Policy_Holder_First_Name', 'Policy_Holder_Last_Name', 'Date_Of_Birth',
+            'City', 'Zip_Code', 'Primary_Contact_Number', 'State', 'Address_Line_1', 'Email_ID',
+          ],
+        },
+      ],
+      suggestedDataTypes: {
+        Policy_Holder_First_Name:  'person.firstName',
+        Policy_Holder_Last_Name:   'person.lastName',
+        Date_Of_Birth:             'date.birthdate',
+        City:                      'location.city',
+        Address_Line_1:            'location.streetAddress',
+        State:                     'location.state',
+        Primary_Contact_Number:    'phone.number',
+        Zip_Code:                  'location.zipCode',
+        Email_ID:                  'internet.email',
+      },
+      generationOrder: ['POLICY_HOLDER'],
+      domain,
+      testType,
+    };
+
     const schema = schemas[domain] || {
       schemaName: 'Generic',
       tables: [

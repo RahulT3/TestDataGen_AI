@@ -90,6 +90,99 @@ class MockProvider extends LLMProvider {
 
   _mockUIData(prompt) {
     const count = this._extractCount(prompt, 5);
+
+    // Detect EventHub / registration domain
+    const isRegistration = /eventhub|registration|create.?account|register/i.test(prompt);
+    if (isRegistration) {
+      // Delegate to Agent2's dedicated generator via local require to avoid circular deps
+      const Agent2 = require('../agents/Agent2_UIDataGenerator');
+      const agent  = new Agent2({ generateCompletion: async () => '{}', parseJSON: () => ({}) });
+      const data   = agent._generateRegistrationData(count);
+      return JSON.stringify({ testType: 'ui', domain: 'eventhub', ...data });
+    }
+
+    // Detect insurance / auto-insurance domain
+    const isInsurance = /insurance|auto.?insurance|p&c|property.*casualt/i.test(prompt);
+    if (isInsurance) {
+      const US_STATES = ['TX','CA','FL','NY','IL','PA','OH','GA','NC','MI'];
+      const MAKES = ['Toyota','Honda','Ford','Chevrolet','Hyundai','Nissan','BMW','Mercedes','Tesla','Subaru'];
+      const MODELS = { Toyota:['Camry','Corolla','RAV4'], Honda:['Civic','Accord','CR-V'],
+        Ford:['F-150','Explorer','Mustang'], Chevrolet:['Silverado','Equinox','Malibu'],
+        Hyundai:['Elantra','Tucson','Santa Fe'], Nissan:['Altima','Rogue','Sentra'],
+        BMW:['3 Series','5 Series','X5'], Mercedes:['C-Class','E-Class','GLE'],
+        Tesla:['Model 3','Model Y','Model S'], Subaru:['Outback','Forester','Impreza'] };
+      const BI_LIMITS  = ['25000/50000','50000/100000','100000/300000','250000/500000'];
+      const DEDUCTIBLES = [250, 500, 1000, 2500];
+      const COV_TYPES  = ['Liability Only','Full Coverage','Comprehensive Only'];
+
+      const records = Array.from({ length: count }, (_, i) => {
+        const state   = faker.helpers.arrayElement(US_STATES);
+        const make    = faker.helpers.arrayElement(MAKES);
+        const model   = faker.helpers.arrayElement(MODELS[make]);
+        const year    = faker.number.int({ min: 2015, max: 2025 });
+        const dob     = faker.date.birthdate({ min: 18, max: 75, mode: 'age' }).toISOString().split('T')[0];
+        const ded     = faker.helpers.arrayElement(DEDUCTIBLES);
+        const covType = faker.helpers.arrayElement(COV_TYPES);
+        const premium = parseFloat(faker.number.float({ min: 600, max: 3500, fractionDigits: 2 }).toFixed(2));
+        const eff     = new Date(); eff.setDate(eff.getDate() + 1);
+        const exp     = new Date(eff.getTime() + 365*24*60*60*1000);
+        const vinChars = 'ABCDEFGHJKLMNPRSTUVWXYZ0123456789';
+        const vin = Array.from({length:17}, () => vinChars[Math.floor(Math.random()*vinChars.length)]).join('');
+
+        return {
+          driver: {
+            firstName:            faker.person.firstName(),
+            lastName:             faker.person.lastName(),
+            dateOfBirth:          dob,
+            gender:               faker.helpers.arrayElement(['Male','Female','Non-Binary']),
+            maritalStatus:        faker.helpers.arrayElement(['Single','Married','Divorced','Widowed']),
+            driverLicenseNumber:  `${state}${faker.string.numeric(8)}`,
+            licenseState:         state,
+            yearsLicensed:        faker.number.int({ min: 1, max: 40 }),
+            sr22Required:         false,
+            violationHistory:     faker.helpers.arrayElement(['None','1 Minor','2 Minor','1 Major']),
+            goodStudentDiscount:  false,
+            defensiveDrivingCert: faker.datatype.boolean(),
+          },
+          vehicle: {
+            vehicleYear:      year,
+            vehicleMake:      make,
+            vehicleModel:     model,
+            vin,
+            vehicleType:      faker.helpers.arrayElement(['Sedan','SUV','Truck','Van']),
+            usage:            faker.helpers.arrayElement(['Personal','Commute','Business']),
+            annualMileage:    faker.number.int({ min: 3000, max: 25000 }),
+            garageZipCode:    faker.location.zipCode('#####'),
+            ownershipType:    faker.helpers.arrayElement(['Owned','Financed','Leased']),
+            antiTheftDevice:  faker.datatype.boolean(),
+            statedValue:      parseFloat((year >= 2020 ? faker.number.float({ min: 20000, max: 60000 }) : faker.number.float({ min: 5000, max: 20000 })).toFixed(2)),
+          },
+          coverage: {
+            coverageType:              covType,
+            bodilyInjuryLimit:         faker.helpers.arrayElement(BI_LIMITS),
+            propertyDamageLimit:       faker.helpers.arrayElement([25000, 50000, 100000]),
+            collisionDeductible:       covType === 'Liability Only' ? null : ded,
+            comprehensiveDeductible:   covType === 'Liability Only' ? null : ded,
+            uninsuredMotoristCoverage: faker.datatype.boolean(),
+            medicalPaymentsLimit:      faker.helpers.arrayElement([null, 1000, 2000, 5000, 10000]),
+            rentalReimbursement:       faker.datatype.boolean(),
+            roadsideAssistance:        faker.datatype.boolean(),
+          },
+          quote: {
+            quoteNumber:          `QT-${state}-${String(100001 + i).padStart(6,'0')}`,
+            premium,
+            effectiveDate:        eff.toISOString().split('T')[0],
+            expirationDate:       exp.toISOString().split('T')[0],
+            status:               'Generated',
+            underwritingDecision: faker.helpers.arrayElement(['Approved','Approved with Conditions','Referred']),
+            paymentFrequency:     faker.helpers.arrayElement(['Annual','Semi-Annual','Quarterly','Monthly']),
+          },
+        };
+      });
+      return JSON.stringify({ testType: 'ui', domain: 'insurance', records, edgeCases: this._uiEdgeCases() });
+    }
+
+    // Generic fallback
     const rows = Array.from({ length: count }, (_, i) => ({
       id: i + 1,
       firstName: faker.person.firstName(),
@@ -127,7 +220,114 @@ class MockProvider extends LLMProvider {
   }
 
   _mockETLData(prompt) {
-    const count = this._extractCount(prompt, 5);
+    const count = this._extractCount(prompt, 10);
+
+    // ── Insurance / POLICY_HOLDER domain ────────────────────────────────────
+    const isInsurance = /insurance|auto.?insurance|p&c|property.*casualt|POLICY_HOLDER/i.test(prompt);
+    if (isInsurance) {
+      const US_STATES = ['TX','CA','FL','NY','IL','PA','OH','GA','NC','MI','AZ','WA','CO','NV','OR'];
+      const SOURCES   = ['CRM_SYSTEM','PORTAL','AGENT_PORTAL','MIGRATION'];
+      const MANDATORY = ['Policy_Holder_First_Name','Policy_Holder_Last_Name','Date_Of_Birth',
+                         'City','Address_Line_1','State','Primary_Contact_Number','Zip_Code','Email_ID'];
+
+      // Happy-path source records (raw/messy)
+      const sourceData = Array.from({ length: count }, (_, i) => ({
+        SRC_ID:                        i + 1,
+        RAW_FIRST_NAME:                faker.person.firstName().toUpperCase(),
+        RAW_MIDDLE_NAME:               Math.random() > 0.4 ? faker.person.firstName().toUpperCase() : '',
+        RAW_LAST_NAME:                 faker.person.lastName().toUpperCase(),
+        RAW_DATE_OF_BIRTH:             faker.date.birthdate({ min: 18, max: 75, mode: 'age' }).toISOString(),
+        RAW_CITY:                      `  ${faker.location.city().toUpperCase()}  `,
+        RAW_ADDRESS_LINE_1:            faker.location.streetAddress().toUpperCase(),
+        RAW_ADDRESS_LINE_2:            Math.random() > 0.5 ? `APT ${faker.number.int({min:1,max:999})}` : null,
+        RAW_STATE:                     faker.helpers.arrayElement(US_STATES),
+        RAW_PRIMARY_CONTACT_NUMBER:    `+1${faker.string.numeric(10)}`,
+        RAW_ALTERNATE_CONTACT_NUMBER:  Math.random() > 0.5 ? `+1${faker.string.numeric(10)}` : null,
+        RAW_ZIP_CODE:                  faker.location.zipCode('#####'),
+        RAW_EMAIL_ID:                  faker.internet.email().toUpperCase(),
+        SRC_LOAD_TIMESTAMP:            new Date().toISOString(),
+        SRC_SYSTEM:                    faker.helpers.arrayElement(SOURCES),
+      }));
+
+      // Clean expected records
+      const expectedTransformedData = sourceData.map(r => ({
+        Policy_Holder_ID:            r.SRC_ID,
+        Policy_Holder_First_Name:    r.RAW_FIRST_NAME.trim().replace(/\b(\w)(\w*)/g, (_,a,b) => a.toUpperCase()+b.toLowerCase()),
+        Policy_Holder_Middle_Name:   r.RAW_MIDDLE_NAME ? r.RAW_MIDDLE_NAME.trim().replace(/\b(\w)(\w*)/g, (_,a,b) => a.toUpperCase()+b.toLowerCase()) : null,
+        Policy_Holder_Last_Name:     r.RAW_LAST_NAME.trim().replace(/\b(\w)(\w*)/g, (_,a,b) => a.toUpperCase()+b.toLowerCase()),
+        Date_Of_Birth:               r.RAW_DATE_OF_BIRTH.split('T')[0],
+        City:                        r.RAW_CITY.trim().replace(/\b(\w)(\w*)/g, (_,a,b) => a.toUpperCase()+b.toLowerCase()),
+        Address_Line_1:              r.RAW_ADDRESS_LINE_1.trim(),
+        Address_Line_2:              r.RAW_ADDRESS_LINE_2 || null,
+        State:                       r.RAW_STATE.trim().toUpperCase(),
+        Primary_Contact_Number:      r.RAW_PRIMARY_CONTACT_NUMBER.trim(),
+        Alternate_Contact_Number:    r.RAW_ALTERNATE_CONTACT_NUMBER || null,
+        Zip_Code:                    r.RAW_ZIP_CODE.trim(),
+        Email_ID:                    r.RAW_EMAIL_ID.trim().toLowerCase(),
+        ETL_LOAD_TIMESTAMP:          new Date().toISOString(),
+        ETL_STATUS:                  'LOADED',
+      }));
+
+      // AC2: Mandatory-field rejection records (9 scenarios)
+      const rejectedRecords = MANDATORY.map((field, i) => ({
+        SRC_ID:          1000 + i + 1,
+        RAW_FIRST_NAME:  field === 'Policy_Holder_First_Name' ? '' : 'JOHN',
+        RAW_LAST_NAME:   field === 'Policy_Holder_Last_Name'  ? '' : 'DOE',
+        RAW_DATE_OF_BIRTH: field === 'Date_Of_Birth'          ? '' : '1985-06-15T00:00:00.000Z',
+        RAW_CITY:        field === 'City'                     ? '' : 'AUSTIN',
+        RAW_ADDRESS_LINE_1: field === 'Address_Line_1'        ? '' : '123 MAIN ST',
+        RAW_STATE:       field === 'State'                    ? '' : 'TX',
+        RAW_PRIMARY_CONTACT_NUMBER: field === 'Primary_Contact_Number' ? '' : '+15125550100',
+        RAW_ZIP_CODE:    field === 'Zip_Code'                 ? '' : '78701',
+        RAW_EMAIL_ID:    field === 'Email_ID'                 ? '' : 'john.doe@test.com',
+        REJECTION_REASON: `${field.replace(/_/g,' ')} is NULL or blank`,
+        ETL_STATUS:      'REJECTED',
+        ETL_ERROR_CODE:  'MANDATORY_FIELD_VIOLATION',
+      }));
+
+      // AC4 + AC5 format / duplicate violations
+      const invalidFormatRecords = [
+        { SRC_ID: 2001, RAW_DATE_OF_BIRTH: '15-06-1985', REJECTION_REASON: 'Date_Of_Birth does not match YYYY-MM-DD format',        ETL_ERROR_CODE: 'DATATYPE_VALIDATION_FAILURE', ETL_STATUS: 'REJECTED' },
+        { SRC_ID: 2002, RAW_EMAIL_ID: 'not-an-email',    REJECTION_REASON: 'Email_ID does not match RFC 5321 format',               ETL_ERROR_CODE: 'FORMAT_VALIDATION_FAILURE',   ETL_STATUS: 'REJECTED' },
+        { SRC_ID: 2003, RAW_ZIP_CODE: 'ABCDE',           REJECTION_REASON: 'Zip_Code does not match pattern ^[0-9]{5}(-[0-9]{4})?$', ETL_ERROR_CODE: 'FORMAT_VALIDATION_FAILURE',  ETL_STATUS: 'REJECTED' },
+        { SRC_ID: 2004, RAW_PRIMARY_CONTACT_NUMBER: '+1-512-555-0404-EXT-9999', REJECTION_REASON: 'Primary_Contact_Number exceeds VARCHAR(15) length', ETL_ERROR_CODE: 'DATATYPE_VALIDATION_FAILURE', ETL_STATUS: 'REJECTED' },
+        { SRC_ID: 3001, RAW_EMAIL_ID: expectedTransformedData[0]?.Email_ID || 'existing@test.com', REJECTION_REASON: 'Email_ID already exists in POLICY_HOLDER table', ETL_ERROR_CODE: 'UNIQUE_CONSTRAINT_VIOLATION', ETL_STATUS: 'REJECTED' },
+      ];
+
+      // ETL error table
+      const etlErrorTable = [
+        ...rejectedRecords.map(r => ({
+          ERROR_ID: `ERR-MND-${r.SRC_ID}`, SRC_ID: r.SRC_ID,
+          ERROR_TYPE: r.ETL_ERROR_CODE, ERROR_MESSAGE: r.REJECTION_REASON,
+          FIELD_NAME: MANDATORY[r.SRC_ID - 1001], FIELD_VALUE: '',
+          ETL_RUN_ID: `ETL-RUN-${Date.now()}`, ERROR_TIMESTAMP: new Date().toISOString(),
+        })),
+        ...invalidFormatRecords.map(r => ({
+          ERROR_ID: r.SRC_ID >= 3000 ? `ERR-DUP-${r.SRC_ID}` : `ERR-FMT-${r.SRC_ID}`, SRC_ID: r.SRC_ID,
+          ERROR_TYPE: r.ETL_ERROR_CODE, ERROR_MESSAGE: r.REJECTION_REASON,
+          FIELD_NAME: r.REJECTION_REASON.split(' ')[0], FIELD_VALUE: 'INVALID',
+          ETL_RUN_ID: `ETL-RUN-${Date.now()}`, ERROR_TIMESTAMP: new Date().toISOString(),
+        })),
+      ];
+
+      return JSON.stringify({
+        testType: 'etl',
+        domain: 'insurance',
+        pipeline: { name: 'POLICY_HOLDER_ETL_Pipeline', stages: ['Extract', 'Validate', 'Transform', 'Load'] },
+        sourceData,
+        expectedTransformedData,
+        rejectedRecords: [...rejectedRecords, ...invalidFormatRecords],
+        etlErrorTable,
+        validationRules: [
+          { field: 'Email_ID',                rule: 'lowercase',  description: 'Email_ID must be lowercase' },
+          { field: 'Policy_Holder_First_Name', rule: 'titlecase',  description: 'First name must be TitleCase' },
+          { field: 'Date_Of_Birth',            rule: 'iso_date',   description: 'Date_Of_Birth must be YYYY-MM-DD' },
+          { field: 'State',                    rule: 'uppercase',  description: 'State code must be uppercase' },
+        ],
+      });
+    }
+
+    // ── Generic fallback ─────────────────────────────────────────────────────
     const sourceRecords = Array.from({ length: count }, (_, i) => ({
       src_id: i + 1,
       raw_name: `${faker.person.firstName().toUpperCase()} ${faker.person.lastName().toUpperCase()}`,
@@ -225,8 +425,18 @@ class MockProvider extends LLMProvider {
   }
 
   _extractCount(prompt, defaultVal = 5) {
-    const match = prompt.match(/\b(\d+)\s+record/i);
-    return match ? parseInt(match[1], 10) : defaultVal;
+    // Match "50 records", "50 ETL test records", "Generate 50 …", "50 UI records", etc.
+    const m1 = prompt.match(/\b(\d+)\s+\w+\s+\w+\s+record/i);   // "50 ETL test records"
+    if (m1) return parseInt(m1[1], 10);
+    const m2 = prompt.match(/\b(\d+)\s+\w+\s+record/i);          // "50 test records"
+    if (m2) return parseInt(m2[1], 10);
+    const m3 = prompt.match(/\b(\d+)\s+record/i);                 // "50 records"
+    if (m3) return parseInt(m3[1], 10);
+    const m4 = prompt.match(/\bGenerate\s+(\d+)\b/i);             // "Generate 50"
+    if (m4) return parseInt(m4[1], 10);
+    const m5 = prompt.match(/\b(\d+)\b/);                         // first number in prompt
+    if (m5) return parseInt(m5[1], 10);
+    return defaultVal;
   }
 
   // ── New agent mock responses ─────────────────────────────────────────────

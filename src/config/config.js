@@ -42,6 +42,10 @@ const config = {
       'hr',
       'education',
       'generic',
+      'eventhub',
+      'registration',
+      'eventhub_login',
+      'login',
     ],
     // All test types including integration
     supportedTestTypes: ['ui', 'api', 'etl', 'database', 'integration', 'all'],

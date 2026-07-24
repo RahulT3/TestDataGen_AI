@@ -216,4 +216,66 @@ test.describe('TestDataGen AI – API Smoke Tests', () => {
     expect(body.validationReport.statistics).toBeDefined();
     expect(body.validationReport.suggestions).toBeDefined();
   });
+
+  // ── EventHub Login domain (QA-AUTH-002) ───────────────────────────────────
+
+  test('POST /api/generate – UI test data for eventhub_login', async ({ request }) => {
+    const res = await request.post(`${BASE_URL}/api/generate`, {
+      data: {
+        testType: 'ui',
+        domain: 'eventhub_login',
+        recordCount: 5,
+        outputFormat: 'json',
+      },
+    });
+    expect(res.status()).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(body.generatedData.ui).toBeDefined();
+    expect(Array.isArray(body.generatedData.ui.records)).toBe(true);
+    expect(body.generatedData.ui.records.length).toBeGreaterThanOrEqual(5);
+    expect(body.generatedData.ui.records[0].testCaseId).toMatch(/^LGN-AC1-TC\d+$/);
+  });
+
+  test('POST /api/generate – API test data for eventhub_login', async ({ request }) => {
+    const res = await request.post(`${BASE_URL}/api/generate`, {
+      data: {
+        testType: 'api',
+        domain: 'eventhub_login',
+        recordCount: 5,
+        outputFormat: 'json',
+      },
+    });
+    expect(res.status()).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(body.generatedData.api).toBeDefined();
+    expect(Array.isArray(body.generatedData.api.scenarios)).toBe(true);
+    expect(body.generatedData.api.scenarios[0].endpoint).toBe('/api/v1/auth/login');
+    expect(body.generatedData.api.scenarios[0].expectedStatus).toBe(200);
+  });
+
+  test('POST /api/generate – eventhub_login API includes account lockout scenarios', async ({ request }) => {
+    const res = await request.post(`${BASE_URL}/api/generate`, {
+      data: { testType: 'api', domain: 'eventhub_login', recordCount: 3, outputFormat: 'json' },
+    });
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    const neg = body.generatedData.api.negativeScenarios || [];
+    expect(neg.some(s => s.expectedStatus === 423)).toBe(true);
+  });
+
+  test('POST /api/generate – eventhub_login domain returned in response', async ({ request }) => {
+    const res = await request.post(`${BASE_URL}/api/generate`, {
+      data: { testType: 'ui', domain: 'eventhub_login', recordCount: 3 },
+    });
+    const body = await res.json();
+    expect(body.request.domain).toBe('eventhub_login');
+  });
+
+  test('GET /api/domains – should include eventhub_login domain', async ({ request }) => {
+    const res = await request.get(`${BASE_URL}/api/domains`);
+    const body = await res.json();
+    expect(body.domains).toContain('eventhub_login');
+  });
 });

@@ -38,7 +38,7 @@ class Agent9_PrivacyComplianceAgent {
     { category: 'IP_ADDRESS',     regex: /\b(ip_?address|ipv4|ipv6)\b/i,                                                         regulation: ['GDPR'], maskingStrategy: 'generalize' },
     { category: 'PASSPORT',       regex: /\b(passport_?(number|no)?)\b/i,                                                        regulation: ['GDPR'], maskingStrategy: 'tokenize' },
     { category: 'SALARY',         regex: /\b(salary|wage|compensation|ctc|annual_?pay)\b/i,                                      regulation: ['GDPR'], maskingStrategy: 'range_bucket' },
-    { category: 'PASSWORD',       regex: /\b(password|passwd|pwd|secret)\b/i,                                                    regulation: ['GDPR', 'CCPA'], maskingStrategy: 'hash' },
+    { category: 'PASSWORD',       regex: /\b(password|passwd|pwd|secret|token|session_?id)\b/i,                                  regulation: ['GDPR', 'CCPA'], maskingStrategy: 'hash' },
     { category: 'BIOMETRIC',      regex: /\b(fingerprint|face_?id|retina|biometric)\b/i,                                         regulation: ['GDPR', 'HIPAA'], maskingStrategy: 'remove' },
   ];
 
@@ -58,8 +58,28 @@ class Agent9_PrivacyComplianceAgent {
     const { normalizedSchema = {}, records = [], requirementAnalysis = {}, domain = 'generic', regulations } = input;
 
     try {
+      // EventHub / Registration: only email and password are relevant PII fields.
+      // Override allFields to avoid pulling in Customer/Order entities from the
+      // generic Agent6 fallback that was used before Agent6 was fixed.
+      let allFields;
+      if (domain === 'eventhub_login' || domain === 'login') {
+        allFields = new Set([
+          { table: 'Login',   field: 'email',     type: 'email'  },
+          { table: 'Login',   field: 'password',  type: 'string' },
+          { table: 'Session', field: 'sessionId', type: 'string' },
+          { table: 'Session', field: 'token',     type: 'string' },
+        ]);
+      } else if (domain === 'eventhub' || domain === 'registration') {
+        allFields = new Set([
+          { table: 'Registration', field: 'email',           type: 'email'  },
+          { table: 'Registration', field: 'password',        type: 'string' },
+          { table: 'Registration', field: 'confirmPassword', type: 'string' },
+        ]);
+      } else {
+        allFields = this._extractAllFields(normalizedSchema, requirementAnalysis);
+      }
+
       // 1. Detect PII fields
-      const allFields = this._extractAllFields(normalizedSchema, requirementAnalysis);
       const piiFields = this._detectPII(allFields);
 
       // 2. Determine applicable regulations
